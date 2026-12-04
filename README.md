@@ -1,110 +1,39 @@
 # ratio-mcp
 
-An [MCP](https://modelcontextprotocol.io/) server that lets an AI assistant read the status of a [Ratio](https://ratio.energy/) EV charger and start or stop a charge session. It is built on [`aioratio`](https://pypi.org/project/aioratio/), pinned to an exact version.
+An MCP server that lets an AI assistant check on a [Ratio](https://ratio.energy/) EV charger and start or stop a charge session. It talks to the same cloud API as the Ratio mobile app, through the [`aioratio`](https://pypi.org/project/aioratio/) library. It's built for one person with one Ratio account.
 
-> **Unofficial.** This project is not affiliated with, endorsed by, or supported by Ratio Electric. It uses the same cloud API as the Ratio mobile app, which may change without notice.
+> **Unofficial.** Not affiliated with or endorsed by Ratio. The cloud API is reverse-engineered from the mobile app and can change or break without notice.
 >
-> **This controls real hardware.** `start_charging` and `stop_charging` act on a physical charger connected to your car and your mains supply. Review what your assistant is allowed to call, and keep the shared secret private.
+> **Start and stop control a real charger** connected to your car and your mains supply. Anyone who can call this server can do that, so keep the secret private and think about which assistants you connect.
 
-Writes are limited to starting and stopping a charge session. There are no `set_*`, OCPP, firmware, vehicle add/remove or BLE tools.
+Writes are limited to start and stop. There are no tools for changing settings, firmware, vehicles or OCPP.
+
+## Requirements
+
+- Python 3.11+
+- A Ratio account (email and password)
+- For remote use: an HTTPS reverse proxy or tunnel in front of the server
 
 ## Install
 
-```bash
-pip install ratio-mcp      # or: uvx ratio-mcp
-```
-
-PyPI publication is pending; until then install from source:
+ratio-mcp is not on PyPI yet. Install from git:
 
 ```bash
 pip install git+https://github.com/aaearon/ratio-mcp
+# or run without installing:
+uvx --from git+https://github.com/aaearon/ratio-mcp ratio-mcp
 ```
 
-A Docker image can be built from this repo (`docker build -t ratio-mcp .`); it runs as a non-root user and serves streamable HTTP.
+## Quick start: stdio (Claude Desktop, Claude Code)
 
-Requires Python 3.11+ and a Ratio account (email and password).
-
-## Tools
-
-| Tool | Type | Annotations |
-|------|------|-------------|
-| `list_chargers` | read | readOnly, openWorld |
-| `get_charger_status` | read | readOnly, openWorld |
-| `list_vehicles` | read | readOnly, openWorld |
-| `get_settings` | read | readOnly, openWorld |
-| `get_diagnostics` | read (redacted) | readOnly, openWorld |
-| `get_session_history` | read (one page per call, returns `next_token`) | readOnly, openWorld |
-| `start_charging` | write | not readOnly, not destructive, not idempotent, openWorld |
-| `stop_charging` | write | not readOnly, destructive, idempotent, openWorld |
-
-`serial` is optional wherever the account has exactly one charger; with several (or none) the tool errors listing the serials.
-
-## Write outcomes
-
-Writes send the library command once, never retry it, then poll for up to 10 s to confirm. Result `outcome`:
-
-- `confirmed`: the new state was observed in the window. It can still be overridden afterwards.
-- `unconfirmed`: the command was sent (or may have been, after a timeout/connection error) but the change was not observed. Check `get_charger_status` before retrying.
-- `already_stopped`: `stop_charging` found no active session; nothing sent.
-- `refused`: `start_charging` was not allowed by the charger; nothing sent.
-
-Note: aioratio resends a request once after a 401, so one library call can be two wire sends. Accepted: a duplicate start or stop reaches the same end state.
-
-## Dual-control warning
-
-If the charger is also driven by another system (for example Home Assistant or an OCPP backend), that system can re-enable or disable charging right after a command. `confirmed` only means the state was seen, not that it stuck. Set `RATIO_MCP_CONTROL_WARNING` to surface this to the assistant in the server instructions and the write tool descriptions.
-
-## Security model
-
-- Outbound host allow-list: `GuardedSession` permits only the Ratio API host and the Cognito host, https, port 443, no userinfo. Every request is checked before a socket opens.
-- No redirects are ever followed (`allow_redirects` is forced off); `trust_env` is off, so proxy env vars are ignored.
-- Errors are sanitised to fixed messages (`retry later`, `re-auth needed`, `unreachable`, `HTTP <status>`, `internal error`). Only our own validation messages (for example `unknown charger serial`) reach the client verbatim; every other error becomes `internal error`. Response bodies, tokens and URLs never reach the client. The `aioratio` logger is pinned to INFO.
-- A serial that is not on the authenticated account is rejected with `unknown charger serial` before any URL or write lock is built.
-- `get_diagnostics` is redacted: no SSID, IP, gateway, netmask, backend URL or controller serials.
-- Known blind spots: DNS rebinding and IP-literal hosts.
-- Whoever holds the shared secret controls the charger. There are no per-user permissions.
-- Serve behind an HTTPS reverse proxy only; the secret travels in clear over plain HTTP.
-- The path form puts the secret in the URL, so it lands in reverse-proxy access logs. Leave it disabled, or disable or redact those logs. The server itself runs uvicorn with its access log off.
-- The secret is long-lived. Rotate it by changing `RATIO_MCP_SECRET`, restarting, and updating every client.
-- Your Ratio password lives in the server's environment, and refreshed tokens are stored in `RATIO_TOKEN_PATH`. Protect both.
-
-See `SECURITY.md` for how to report vulnerabilities.
-
-## Configuration
-
-All settings are environment variables.
-
-| Variable | Purpose |
-|----------|---------|
-| `RATIO_EMAIL`, `RATIO_PASSWORD` | Ratio account credentials (required) |
-| `RATIO_TOKEN_PATH` | Token file, kept mode 0600. Default `$XDG_STATE_HOME/ratio-mcp/tokens.json`, falling back to `~/.local/state/ratio-mcp/tokens.json`. The Docker image sets `/data/ratio-tokens.json`; mount a volume there |
-| `RATIO_MCP_CONTROL_WARNING` | Optional free text appended to the server instructions and to the `start_charging` / `stop_charging` tool descriptions. Use it to warn the assistant that another system (for example Home Assistant or an OCPP backend) also controls the charger |
-| `RATIO_MCP_SECRET` | streamable-http only, required, at least 32 characters matching `[A-Za-z0-9_-]`; the server refuses to start without it. Generate with `openssl rand -hex 32` |
-| `RATIO_MCP_ALLOW_PATH_SECRET` | streamable-http only, optional; `1`/`true`/`yes` enables the `/<secret>/mcp` path form, anything else (default) disables it |
-| `RATIO_MCP_HOST` | streamable-http bind address. Default `127.0.0.1`; any other value (e.g. `0.0.0.0`) is an explicit opt-in to network exposure |
-| `RATIO_MCP_PORT` | streamable-http port (default `8000`) |
-| `RATIO_MCP_ALLOWED_HOSTS` | Comma-separated Host headers accepted in addition to loopback, e.g. `ratio.example.com`. Needed behind a reverse proxy or in Docker |
-| `RATIO_LIVE` | `1` enables `scripts/live_verify.py` |
-
-See `.env.example`.
-
-## Usage
-
-`ratio-mcp [mode]` (or `python -m ratio_mcp [mode]`); `--help` prints usage.
-
-- `stdio` (default): for local clients that launch the server themselves.
-- `streamable-http`: remote HTTP at `/mcp`, protected by a shared secret (see below). Binds `127.0.0.1` unless `RATIO_MCP_HOST` says otherwise. DNS-rebinding protection (Host/Origin validation) is always on; use `RATIO_MCP_ALLOWED_HOSTS` for reverse-proxy hostnames.
-
-### Claude Desktop (stdio)
-
-`claude_desktop_config.json`:
+The client starts the server itself, so no secret or port is needed. For Claude Desktop, add this to `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "ratio": {
       "command": "uvx",
-      "args": ["ratio-mcp"],
+      "args": ["--from", "git+https://github.com/aaearon/ratio-mcp", "ratio-mcp"],
       "env": {
         "RATIO_EMAIL": "you@example.com",
         "RATIO_PASSWORD": "your-ratio-password"
@@ -114,82 +43,109 @@ See `.env.example`.
 }
 ```
 
-If you installed with `pip`, use `"command": "ratio-mcp"` and drop `args`.
+If you installed with `pip`, use `"command": "ratio-mcp"` and drop `args`. For Claude Code:
 
-## Remote access (streamable HTTP)
-
-Single-user model: whoever holds `RATIO_MCP_SECRET` controls the charger.
-
-1. Generate a secret: `openssl rand -hex 32`, set it as `RATIO_MCP_SECRET`. It must match `[A-Za-z0-9_-]{32,}`; anything else is refused at startup. In a Docker `--env-file`, do not quote the value: quotes become part of the secret.
-2. Run `RATIO_MCP_SECRET=... RATIO_MCP_ALLOWED_HOSTS=ratio.example.com ratio-mcp streamable-http` behind an HTTPS reverse proxy.
-3. Clients send `Authorization: Bearer <secret>` to `https://<host>/mcp`.
-
-### claude.ai custom connector
-
-Add a custom connector with URL `https://<host>/mcp`, authentication **No sign-in**, and the request header `Authorization: Bearer <secret>`.
-
-### Codex / ChatGPT desktop
-
-Add a custom MCP server with URL `https://<host>/mcp` and a bearer token taken from an environment variable that holds the secret (for Codex, `bearer_token_env_var` in the server entry of `config.toml`). Do not paste the secret into a config file you commit.
-
-### ChatGPT web and mobile (Secure MCP Tunnel)
-
-ChatGPT cannot send custom headers to an arbitrary URL, so use OpenAI's Secure MCP Tunnel: run `tunnel-client` next to the server and let it inject the bearer header. Generic `docker-compose.yml`:
-
-```yaml
-services:
-  ratio-mcp:
-    build: .
-    command: ["python", "-m", "ratio_mcp", "streamable-http"]
-    env_file: .env          # RATIO_EMAIL, RATIO_PASSWORD, RATIO_MCP_SECRET (unquoted)
-    environment:
-      RATIO_MCP_ALLOWED_HOSTS: "ratio-mcp:8000"
-    volumes:
-      - ratio-data:/data
-
-  tunnel:
-    image: ghcr.io/openai/tunnel-client
-    depends_on: [ratio-mcp]
-    environment:
-      MCP_SERVER_URL: http://ratio-mcp:8000/mcp
-      MCP_EXTRA_HEADERS: "Authorization: file:/run/secrets/ratio_mcp_bearer"
-      MCP_OAUTH_DISCOVERY: disabled
-    command: ["--control-plane.api-key=file:/run/secrets/openai_tunnel_api_key"]
-    secrets:
-      - ratio_mcp_bearer
-      - openai_tunnel_api_key
-
-secrets:
-  ratio_mcp_bearer:
-    file: ./secrets/ratio_mcp_bearer      # the line: Bearer <secret>
-  openai_tunnel_api_key:
-    file: ./secrets/openai_tunnel_api_key
-
-volumes:
-  ratio-data:
+```bash
+claude mcp add ratio -e RATIO_EMAIL=you@example.com -e RATIO_PASSWORD=your-ratio-password -- ratio-mcp
 ```
 
-Notes: the server reads its secret from the `RATIO_MCP_SECRET` environment variable (not from a file). The `ratio_mcp_bearer` file must contain the full header value `Bearer <secret>`. `tunnel-client` option names are OpenAI's and may change; check their current documentation.
+## Quick start: HTTP
 
-### Authentication details
+Use this for claude.ai, ChatGPT and other remote clients.
 
-- Header form (default, always on): `Authorization: Bearer <secret>` on `/mcp`. The scheme name is case-insensitive; exactly one space follows it.
-- Path form (opt-in): set `RATIO_MCP_ALLOW_PATH_SECRET=1` and use `https://<host>/<secret>/mcp` for clients that cannot send headers. When off, that URL gets the same bare 404 as any unknown path.
-- Anything else (wrong or missing secret, other paths, other auth schemes) gets a bare `404 Not Found` with no `WWW-Authenticate` header, so clients do not start OAuth discovery. The secret is compared with `hmac.compare_digest`.
+```bash
+export RATIO_EMAIL=you@example.com
+export RATIO_PASSWORD=your-ratio-password
+export RATIO_MCP_SECRET=$(openssl rand -hex 32)
+export RATIO_MCP_ALLOWED_HOSTS=ratio.example.com   # the hostname clients use
+ratio-mcp streamable-http
+```
 
-Single worker only: the client, token file and cache are per process.
+This serves `/mcp` on `127.0.0.1:8000`. Put an HTTPS reverse proxy in front and forward `ratio.example.com` to it.
+
+With Docker (the image listens on `0.0.0.0:8000` and keeps tokens in `/data`):
+
+```bash
+docker build -t ratio-mcp .
+docker run -d -p 127.0.0.1:8000:8000 -v ratio-data:/data \
+  -e RATIO_EMAIL -e RATIO_PASSWORD -e RATIO_MCP_SECRET -e RATIO_MCP_ALLOWED_HOSTS \
+  ratio-mcp
+```
+
+In a Docker `--env-file`, don't quote values. The quotes become part of the secret.
+
+## Configuration
+
+All settings are environment variables. `.env.example` has the full list.
+
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `RATIO_EMAIL`, `RATIO_PASSWORD` | yes | | Ratio account credentials |
+| `RATIO_TOKEN_PATH` | no | `$XDG_STATE_HOME/ratio-mcp/tokens.json`, else `~/.local/state/ratio-mcp/tokens.json` (Docker: `/data/ratio-tokens.json`) | Where refreshed tokens are cached (file mode 0600) |
+| `RATIO_MCP_SECRET` | HTTP only | | Bearer secret. At least 32 characters from `A-Za-z0-9_-`; the server won't start otherwise. `openssl rand -hex 32` works |
+| `RATIO_MCP_HOST` | no | `127.0.0.1` | HTTP bind address. Anything else exposes the server to the network |
+| `RATIO_MCP_PORT` | no | `8000` | HTTP port |
+| `RATIO_MCP_ALLOWED_HOSTS` | behind a proxy | loopback only | Comma-separated `Host` values to accept, for example `ratio.example.com` |
+| `RATIO_MCP_ALLOW_PATH_SECRET` | no | off | `1`, `true` or `yes` also accepts `https://<host>/<secret>/mcp`, for clients that can't send headers. The secret then shows up in proxy logs |
+| `RATIO_MCP_CONTROL_WARNING` | no | | Free text added to the server instructions and to the start/stop tool descriptions. Use it to tell the assistant that something else (Home Assistant, an OCPP backend) also controls the charger |
+
+`ratio-mcp [stdio | streamable-http]` selects the transport (default `stdio`); `--help` prints usage. `python -m ratio_mcp` works too.
+
+## Connecting clients
+
+All of these need the HTTP setup above, reachable over HTTPS.
+
+**claude.ai.** Add a custom connector with URL `https://<host>/mcp`, authentication set to "No sign-in", and the request header `Authorization: Bearer <secret>`.
+
+**Codex and ChatGPT desktop.** Add a custom MCP server with URL `https://<host>/mcp` and a bearer token read from an environment variable holding the secret. In Codex that is `bearer_token_env_var` in the server's entry in `config.toml`. Don't commit the secret.
+
+**ChatGPT web and mobile.** These can't send a custom `Authorization` header to an arbitrary URL. OpenAI's Secure MCP Tunnel works around that: run its `tunnel-client` next to the server (same Docker network, pointing at `http://ratio-mcp:8000/mcp`) and configure it to add `Authorization: Bearer <secret>` to forwarded requests. Add `ratio-mcp:8000` to `RATIO_MCP_ALLOWED_HOSTS`. The tunnel client's options are OpenAI's and change; follow their current documentation.
+
+## Tools
+
+`serial` is optional when your account has one charger. With more than one, the tool returns an error listing the serials.
+
+| Tool | Type | What it does |
+|---|---|---|
+| `list_chargers` | read | Serial numbers and cloud connection state |
+| `get_charger_status` | read | Charging state, power in watts, connected vehicle, whether start/stop is allowed, firmware update status |
+| `list_vehicles` | read | Vehicles on the account (IDs usable with `start_charging`) |
+| `get_settings` | read | User, solar and schedule settings. A section that fails is omitted and listed under `errors` |
+| `get_diagnostics` | read | Firmware versions, connection and backend state. SSID, IP addresses, server URLs and controller serials are left out |
+| `get_session_history` | read | One page of past sessions, newest first. Optional `begin` and `end` (ISO 8601); pass the returned `next_token` for the next page |
+| `start_charging` | write | Starts a session; optional `vehicle_id` |
+| `stop_charging` | write | Stops the active session |
+
+A write sends the command once, never retries it, then polls for up to 10 seconds. The result's `outcome` is one of:
+
+- `confirmed`: the new state was seen. Something else can still change it afterwards.
+- `unconfirmed`: the command may have been sent but the change wasn't seen. Check `get_charger_status` before trying again.
+- `already_stopped`: `stop_charging` found no active session and sent nothing.
+- `refused`: `start_charging` wasn't allowed by the charger and sent nothing.
+
+If Home Assistant, an OCPP backend or an automation also drives the charger, it can undo a command right after `confirmed`. Set `RATIO_MCP_CONTROL_WARNING` so the assistant knows.
+
+## Security
+
+In HTTP mode every request to `/mcp` needs `Authorization: Bearer <secret>`. Anything else, including a wrong secret, another path or another auth scheme, gets a bare 404 with no `WWW-Authenticate` header, so clients don't start OAuth discovery. The server binds to loopback by default, validates `Host` and `Origin` headers, and has no TLS of its own, so serve it only behind an HTTPS proxy.
+
+There are no per-user permissions: whoever has the secret controls the charger. To rotate it, change `RATIO_MCP_SECRET`, restart, and update every client. Your Ratio password sits in the server's environment and tokens in `RATIO_TOKEN_PATH`, so protect both.
+
+Outbound traffic is limited to the Ratio API and AWS Cognito over HTTPS, without following redirects. Errors returned to the client are generic (`retry later`, `re-auth needed`, `unreachable`, `internal error`, an HTTP status, or a validation message such as `unknown charger serial`); tokens, URLs and response bodies are never included. Known gaps: DNS rebinding and IP-literal hosts on the outbound allow-list.
+
+Run a single worker; the client, token file and cache are per process. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Development
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e . --group dev      # PEP 735 dependency group; needs pip >= 25.1, or: uv pip install -e . --group dev
+.venv/bin/pip install -e . --group dev    # needs pip 25.1+, or: uv pip install -e . --group dev
 .venv/bin/pytest -q
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy
 ```
 
-`RATIO_LIVE=1 PYTHONPATH=src .venv/bin/python3 scripts/live_verify.py` runs a read-only check against a real account (prints key names and shapes only). See `CLAUDE.md` for contributor conventions.
+`RATIO_LIVE=1 RATIO_EMAIL=... RATIO_PASSWORD=... PYTHONPATH=src .venv/bin/python3 scripts/live_verify.py` runs a read-only check against a real account and prints key names and shapes only. Contributor conventions are in [CLAUDE.md](CLAUDE.md).
 
 ## License
 
-MIT, see `LICENSE`.
+MIT. See [LICENSE](LICENSE).
