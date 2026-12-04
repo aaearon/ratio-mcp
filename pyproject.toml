@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio", "aioresponses"]
+dev = ["pytest", "pytest-asyncio", "pytest-timeout", "aioresponses"]
 remote = ["aiosqlite>=0.20", "mcp-oauth>=0.1.0"]
 
 [tool.setuptools.packages.find]
@@ -23,6 +23,7 @@ where = ["src"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+timeout = 30
 
 [tool.ruff]
 line-length = 100
