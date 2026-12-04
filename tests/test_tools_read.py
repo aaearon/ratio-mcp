@@ -40,7 +40,7 @@ async def test_get_charger_status():
 
 
 async def test_get_charger_status_unknown_serial():
-    with pytest.raises(ToolError, match="no charger"):
+    with pytest.raises(ToolError, match="unknown charger serial"):
         await call(one_charger(), "get_charger_status", {"serial": "NOPE"})
 
 
@@ -130,3 +130,12 @@ async def test_read_errors_are_sanitised():
         await call(client, "list_vehicles")
     assert str(exc.value).endswith(": HTTP 403")
     assert "SECRET-BODY" not in str(exc.value)
+
+
+@pytest.mark.parametrize("name", ["get_settings", "get_diagnostics", "get_charger_status"])
+@pytest.mark.parametrize("bad", ["..", ".", "P0/x", "NOPE"])
+async def test_reads_reject_unknown_serial_before_request(name, bad):
+    client = one_charger()
+    with pytest.raises(ToolError, match="unknown charger serial"):
+        await call(client, name, {"serial": bad})
+    assert client.read_calls == []

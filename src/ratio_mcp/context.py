@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from mcp.server.mcpserver import Context
 
 from ratio_mcp.service import RatioService
 
-DEFAULT_TOKEN_PATH = "/data/ratio-tokens.json"
 
 
 @dataclass
@@ -29,7 +29,20 @@ def require_credentials() -> tuple[str, str]:
 
 
 def token_path() -> str:
-    return os.environ.get("RATIO_TOKEN_PATH", "").strip() or DEFAULT_TOKEN_PATH
+    """RATIO_TOKEN_PATH, else ``$XDG_STATE_HOME/ratio-mcp/tokens.json`` (default
+    ``~/.local/state``), creating the default parent directory with mode 0700."""
+    explicit = os.environ.get("RATIO_TOKEN_PATH", "").strip()
+    if explicit:
+        return explicit
+    base = os.environ.get("XDG_STATE_HOME", "").strip() or str(Path.home() / ".local" / "state")
+    directory = Path(base) / "ratio-mcp"
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return str(directory / "tokens.json")
+
+
+def control_warning() -> str:
+    """Optional operator text from RATIO_MCP_CONTROL_WARNING (empty when unset or blank)."""
+    return os.environ.get("RATIO_MCP_CONTROL_WARNING", "").strip()
 
 
 def get_service(ctx: Context) -> RatioService:

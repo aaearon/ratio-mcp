@@ -12,7 +12,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.types import ASGIApp
 
 from ratio_mcp.auth import SharedSecretGate, allow_path_secret, require_secret
-from ratio_mcp.context import AppContext, get_service, require_credentials, token_path
+from ratio_mcp.context import AppContext, control_warning, get_service, require_credentials, token_path
 from ratio_mcp.errors import quiet_aioratio_logging
 from ratio_mcp.service import RatioService
 from ratio_mcp.session import build_session
@@ -20,8 +20,9 @@ from ratio_mcp.tools import register_tools
 
 NAME = "ratio-mcp"
 
-INSTRUCTIONS = "\n\n".join(
-    [
+
+def build_instructions(control_warning: str = "") -> str:
+    parts = [
         "Ratio MCP connects clients to the authenticated user's Ratio EV charger(s). "
         "Reads: list_chargers, get_charger_status, list_vehicles, get_settings, "
         "get_diagnostics (redacted) and get_session_history (one page per call; pass "
@@ -29,13 +30,17 @@ INSTRUCTIONS = "\n\n".join(
         "Writes: start_charging and stop_charging only. Each sends one command, then polls "
         "briefly and reports confirmed, unconfirmed, refused or already_stopped. Do not repeat "
         "a write that came back unconfirmed without reading the charger status first.",
-        "Warning: the charger may also be controlled by Home Assistant (the OCPP integration "
-        "and the ratio integration). Automations there can override a start or stop after the "
-        "fact, so confirmed only means the state was observed within the poll window.",
+        "confirmed only means the state was observed within the poll window; it can still be "
+        "changed afterwards.",
         "If there is more than one charger, pass its serial; otherwise it is resolved "
         "automatically.",
     ]
-)
+    if control_warning:
+        parts.append(control_warning)
+    return "\n\n".join(parts)
+
+
+INSTRUCTIONS = build_instructions()
 
 _service: RatioService | None = None  # one per process: shared token state and cache
 
@@ -74,8 +79,8 @@ async def app_lifespan(server: MCPServer):
         await close_shared_service()
 
 
-def _build(server: MCPServer) -> MCPServer:
-    register_tools(server, get_service)
+def _build(server: MCPServer, warning: str) -> MCPServer:
+    register_tools(server, get_service, warning)
     return server
 
 
@@ -83,7 +88,10 @@ def create_server() -> MCPServer:
     """stdio server."""
     quiet_aioratio_logging()
     require_credentials()
-    return _build(MCPServer(NAME, instructions=INSTRUCTIONS, lifespan=app_lifespan))
+    warning = control_warning()  # read once, at construction
+    return _build(
+        MCPServer(NAME, instructions=build_instructions(warning), lifespan=app_lifespan), warning
+    )
 
 
 def create_http_server() -> MCPServer:

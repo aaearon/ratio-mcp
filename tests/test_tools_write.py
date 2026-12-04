@@ -57,12 +57,11 @@ async def test_start_unconfirmed_when_state_never_changes():
     assert "note" in out
 
 
-async def test_descriptions_warn_about_ha_and_explain_outcomes():
+async def test_descriptions_explain_outcomes_without_owner_warning():
     descs = await descriptions()
     for name in ("start_charging", "stop_charging"):
         text = descs[name]
-        assert "OCPP" in text and "Home Assistant" in text
-        assert "override" in text.lower()
+        assert "OCPP" not in text and "Home Assistant" not in text
         for outcome in ("confirmed", "unconfirmed", "already_stopped", "refused"):
             assert outcome in text
 
@@ -77,3 +76,29 @@ async def test_write_errors_are_sanitised():
     for secret in ("SECRET-BODY", "x.example", "token"):
         assert secret not in str(exc.value)
         assert secret not in repr(exc.value.__cause__)
+
+
+async def test_control_warning_is_appended_to_both_write_tools():
+    server = tool_server(ToolClient(), control_warning="WARN-XYZ: other system controls this.")
+    descs = {t.name: t.description for t in await server.list_tools()}
+    for name in ("start_charging", "stop_charging"):
+        assert "WARN-XYZ" in descs[name]
+        assert "confirmed" in descs[name]
+    assert "WARN-XYZ" not in descs["get_settings"]
+
+
+@pytest.mark.parametrize("name", ["start_charging", "stop_charging"])
+@pytest.mark.parametrize("bad", ["..", ".", "NOPE", "P0/x"])
+async def test_writes_reject_unknown_serial_without_lock_or_request(name, bad):
+    from ratio_mcp.service import RatioService
+    from ratio_mcp.tools import register_tools
+    from mcp.server.mcpserver import MCPServer
+
+    client = ToolClient(chargers=[idle(SERIAL)], reads=[idle(SERIAL)])
+    service = RatioService(client)
+    server = MCPServer("t")
+    register_tools(server, lambda ctx: service)
+    with pytest.raises(ToolError, match="unknown charger serial"):
+        await server.call_tool(name, {"serial": bad})
+    assert service._write_locks == {}
+    assert client.read_calls == [] and client.commands == []
