@@ -4,8 +4,8 @@ Opt-in only:  RATIO_LIVE=1 RATIO_EMAIL=... RATIO_PASSWORD=... \
               PYTHONPATH=src .venv/bin/python3 scripts/live_verify.py
 
 Never calls start/stop or any set_* method. Output is key names and value shapes only:
-no values, tokens or emails are printed. The token file defaults to ./.ratio-tokens.json
-(override with RATIO_TOKEN_PATH); keep it out of git.
+no values, tokens or emails are printed. The token file uses the server's default
+(`$XDG_STATE_HOME/ratio-mcp/tokens.json`; override with RATIO_TOKEN_PATH).
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ import sys
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from ratio_mcp.context import token_path
 from ratio_mcp.errors import quiet_aioratio_logging, sanitise
 from ratio_mcp.service import RatioService, indicators_output
 from ratio_mcp.session import build_session
 from ratio_mcp.tools.reads import _diagnostics, _schedule, _session, _solar, _user, _vehicle
 
-DEFAULT_TOKEN_PATH = "./.ratio-tokens.json"
 FAILED: list[str] = []
 
 
@@ -57,7 +57,7 @@ async def main() -> int:
     service = RatioService.create(
         email=email,
         password=password,
-        token_path=os.environ.get("RATIO_TOKEN_PATH") or DEFAULT_TOKEN_PATH,
+        token_path=token_path(),
         session=session,
     )
     try:
