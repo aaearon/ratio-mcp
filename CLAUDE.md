@@ -10,6 +10,10 @@ MCP server for the Ratio EV charger, wrapping `aioratio` (exact pin). Layout and
 - Tool output is shaped by hand (`tools/reads.py`); never pass library objects through, so nothing sensitive leaks. Never use `str(exc)` of an aioratio or aiohttp exception: route through `errors.sanitise`.
 - Writes are start/stop only. `test_annotations.py` pins the exact tool-name set; adding a tool means changing that test deliberately.
 
+## MCP SDK
+
+`mcp` 2.x (`mcp.server.mcpserver.MCPServer`, snake_case fields such as `structured_content`, `is_error`, `read_only_hint`; in-memory client is `mcp.client.Client(server)`). Streamable HTTP lifespan runs once at session-manager startup, so `app_lifespan` closes the shared service for both transports. HTTP options (loopback default, Host/Origin validation always on) live in `server.http_options()` and are passed to `run()`; there is no auth yet, so never default to a non-loopback bind.
+
 ## Testing the guard
 
 `aioresponses` patches `ClientSession._request`, so it never exercises the guard. Allow-list, redirect and no-socket tests must use a real `aiohttp.web` server on loopback (`build_session(allow_http_loopback=True, allowed_hosts=...)`). Use aioresponses only for happy-path wiring.

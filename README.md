@@ -48,23 +48,27 @@ If the charger is also driven by Home Assistant (the OCPP integration and the HA
 |----------|---------|
 | `RATIO_EMAIL`, `RATIO_PASSWORD` | Ratio account credentials (required) |
 | `RATIO_TOKEN_PATH` | Token file (kept 0600; use a persistent path in Docker) |
-| `MCP_AUTH_PASSWORD` | Password for the OAuth login page (remote mode) |
-| `MCP_ISSUER_URL` | Public base URL of the server (remote mode) |
-| `OAUTH_DB_PATH` | SQLite path for OAuth state (remote mode) |
-| `MCP_ALLOWED_REDIRECT_HOSTS` | OAuth client redirect allow-list, e.g. `claude.ai,claude.com`. Unrelated to the outbound allow-list, which is hard-coded |
+| `RATIO_MCP_HOST` | streamable-http bind address. Default `127.0.0.1`; any other value (e.g. `0.0.0.0`) is an explicit opt-in to network exposure |
+| `RATIO_MCP_PORT` | streamable-http port (default `8000`) |
+| `RATIO_MCP_ALLOWED_HOSTS` | Comma-separated Host headers accepted in addition to loopback, e.g. `ratio.example.com`. Needed behind a reverse proxy or in Docker |
 | `RATIO_LIVE` | `1` enables `scripts/live_verify.py` |
 
 See `.env.example`.
 
 ## Modes
 
-`python -m ratio_mcp [mode]`: `stdio` (default), `streamable-http` (no auth, local only), `streamable-http+oauth` (served at `/mcp`, needs the `remote` extra). Single worker only: the client, token file and cache are per process.
+`python -m ratio_mcp [mode]`:
+
+- `stdio` (default).
+- `streamable-http`, served at `/mcp`. **There is currently no authentication.** It binds `127.0.0.1` unless `RATIO_MCP_HOST` says otherwise, and DNS-rebinding protection (Host/Origin validation) is always on; use `RATIO_MCP_ALLOWED_HOSTS` for reverse-proxy hostnames. Do not expose it beyond a trusted network until auth is added.
+
+Single worker only: the client, token file and cache are per process. The Docker image (`docker build -t ratio-mcp .`) sets `RATIO_MCP_HOST=0.0.0.0`; you must also set `RATIO_MCP_ALLOWED_HOSTS` to the hostname clients use.
 
 ## Local development
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e ../mcp-oauth -e ".[remote,dev]"
+.venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest -q
 ```
 

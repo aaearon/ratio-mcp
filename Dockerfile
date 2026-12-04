@@ -1,12 +1,12 @@
-# Build context is the parent directory: docker build -f ratio-mcp/Dockerfile ..
+# Build from this repo alone: docker build -t ratio-mcp .
 FROM python:3.12-slim
 WORKDIR /app
-COPY mcp-oauth/ /app/mcp-oauth/
-RUN pip install --no-cache-dir /app/mcp-oauth/
-COPY ratio-mcp/pyproject.toml ratio-mcp/
-COPY ratio-mcp/src/ ratio-mcp/src/
-RUN pip install --no-cache-dir "./ratio-mcp[remote]"
-ENV OAUTH_DB_PATH=/data/oauth.db RATIO_TOKEN_PATH=/data/ratio-tokens.json
+COPY pyproject.toml ./
+COPY src/ src/
+RUN pip install --no-cache-dir .
+# Containers must bind 0.0.0.0 to be reachable; set RATIO_MCP_ALLOWED_HOSTS to the Host
+# header(s) clients use (requests with any other Host are rejected). There is no auth.
+ENV RATIO_MCP_HOST=0.0.0.0 RATIO_TOKEN_PATH=/data/ratio-tokens.json
 VOLUME /data
 EXPOSE 8000
-CMD ["python", "-m", "ratio_mcp", "streamable-http+oauth"]
+CMD ["python", "-m", "ratio_mcp", "streamable-http"]
