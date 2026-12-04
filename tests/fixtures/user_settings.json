@@ -1,0 +1,15 @@
+{
+  "startMode": {"value": "Auto", "isChangeAllowed": true, "allowedValues": ["Auto", "Manual"]},
+  "cableSettings": {
+    "value": "LockWhenCarConnected",
+    "isChangeAllowed": true,
+    "allowedValues": ["LockAlways", "LockWhenCarConnected", "LockAutomatically"]
+  },
+  "minimumChargingCurrent": {"value": 6, "lowerLimit": 6, "upperLimit": 32, "isChangeAllowed": true},
+  "maximumChargingCurrent": {"value": 16, "lowerLimit": 6, "upperLimit": 32, "isChangeAllowed": true},
+  "chargingMode": {
+    "value": "Smart",
+    "isChangeAllowed": true,
+    "allowedValues": ["Basic", "Smart", "SmartSolar", "PureSolar"]
+  }
+}

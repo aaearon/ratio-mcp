@@ -1,0 +1,27 @@
+{
+  "serialNumber": "P00000000000001",
+  "cloudConnectionState": "Online",
+  "chargerStatus": {
+    "isChargeStartAllowed": true,
+    "isChargeStopAllowed": false,
+    "indicators": {
+      "chargingState": "VehicleDetected",
+      "isChargeSessionActive": false,
+      "isVehicleConnected": true,
+      "isPowerReducedByDSO": false,
+      "isChargingPaused": false,
+      "isChargingAuthorized": true,
+      "isChargingDisabled": false,
+      "isChargingDisabledReason": null,
+      "errors": [{"errorCode": 12}]
+    }
+  },
+  "chargeSessionStatus": {"actualChargingPower": 0},
+  "chargerFirmwareStatus": {
+    "isFirmwareUpdateAvailable": false,
+    "isFirmwareUpdateAllowed": false,
+    "firmwareUpdateJobs": [],
+    "firmwareUpdateStatus": "IDLE"
+  },
+  "lastUpdatedTimestamps": []
+}

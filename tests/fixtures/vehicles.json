@@ -1,0 +1,10 @@
+{
+  "vehicles": [
+    {
+      "vehicleId": "veh-0001",
+      "vehicleName": "Test EV",
+      "licensePlate": "AB-123-C",
+      "vehicleState": "Active"
+    }
+  ]
+}

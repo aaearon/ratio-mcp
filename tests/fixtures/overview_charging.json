@@ -1,0 +1,37 @@
+{
+  "serialNumber": "P00000000000001",
+  "cloudConnectionState": "Online",
+  "chargerStatus": {
+    "isChargeStartAllowed": false,
+    "isChargeStopAllowed": true,
+    "indicators": {
+      "chargingState": "Charging",
+      "isChargeSessionActive": true,
+      "isVehicleConnected": true,
+      "isPowerReducedByDSO": false,
+      "isChargingPaused": false,
+      "isChargingAuthorized": true,
+      "isChargingDisabled": false,
+      "isChargingDisabledReason": null,
+      "errors": []
+    }
+  },
+  "chargeSessionStatus": {"vehicleId": "veh-0001", "actualChargingPower": 7360},
+  "chargerFirmwareStatus": {
+    "isFirmwareUpdateAvailable": true,
+    "isFirmwareUpdateAllowed": true,
+    "firmwareUpdateJobs": [
+      {
+        "firmwareUpdateJobId": "job-0001",
+        "firmwareUpdateJobRequiresPermission": true,
+        "firmwareUpdateJobType": "install",
+        "firmwareUpdateJobStatus": "AVAILABLE"
+      }
+    ],
+    "firmwareUpdateStatus": "IDLE"
+  },
+  "lastUpdatedTimestamps": [
+    {"setting": "userSettings", "lastUpdated": 1764806400},
+    {"setting": "solarSettings", "lastUpdated": 1764806500}
+  ]
+}

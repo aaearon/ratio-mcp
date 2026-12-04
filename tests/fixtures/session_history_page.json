@@ -1,0 +1,26 @@
+{
+  "chargeSessions": [
+    {
+      "sessionId": "sess-0002",
+      "chargerSerialNumber": "P00000000000001",
+      "totalChargingEnergy": 18400,
+      "userId": "user-0001",
+      "begin": {"time": 1764720000, "type": "App", "userUuid": "user-0001"},
+      "end": {"time": 1764738000, "type": "App", "userUuid": "user-0001"},
+      "vehicle": {
+        "vehicleId": "veh-0001",
+        "vehicleName": "Test EV",
+        "licensePlate": "AB-123-C",
+        "vehicleState": "Active"
+      }
+    },
+    {
+      "sessionId": "sess-0001",
+      "chargerSerialNumber": "P00000000000001",
+      "totalChargingEnergy": 9200,
+      "begin": {"time": 1764633600, "type": "Auto"},
+      "end": {"time": 1764644400, "type": "Auto"}
+    }
+  ],
+  "nextToken": "tok-page-2"
+}

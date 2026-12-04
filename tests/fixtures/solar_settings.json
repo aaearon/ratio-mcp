@@ -1,0 +1,6 @@
+{
+  "smartSolarStartingCurrent": {"value": 8, "lowerLimit": 6, "upperLimit": 32, "isChangeAllowed": true},
+  "pureSolarStartingCurrent": {"value": 6, "lowerLimit": 6, "upperLimit": 32, "isChangeAllowed": true},
+  "sunOffDelayMinutes": {"value": 5, "lowerLimit": 1, "upperLimit": 60, "isChangeAllowed": true},
+  "sunOnDelayMinutes": {"value": 3, "lowerLimit": 1, "upperLimit": 60, "isChangeAllowed": true}
+}

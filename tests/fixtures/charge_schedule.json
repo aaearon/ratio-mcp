@@ -1,0 +1,25 @@
+{
+  "enabled": {"value": true, "isChangeAllowed": true},
+  "randomizedTimeOffsetEnabled": {"value": false, "isChangeAllowed": true},
+  "scheduleType": {"value": "WeekSchedule", "isChangeAllowed": true, "allowedValues": ["DelayedStart", "WeekSchedule"]},
+  "delayedStart": {
+    "value": {"beginTimeHour": 23, "beginTimeMinute": 30, "chargingMode": "Smart"},
+    "isChangeAllowed": true
+  },
+  "weekSchedule": {
+    "isChangeAllowed": true,
+    "maxSessionsPerDay": 2,
+    "chargingMode": {"value": "Smart", "isChangeAllowed": true, "allowedValues": ["Basic", "Smart"]},
+    "monday": [
+      {"beginTimeHour": 23, "beginTimeMinute": 0, "endTimeHour": 6, "endTimeMinute": 30, "chargingMode": "Smart"}
+    ],
+    "tuesday": [],
+    "wednesday": [
+      {"beginTimeHour": 1, "beginTimeMinute": 0, "endTimeHour": 5, "endTimeMinute": 0}
+    ],
+    "thursday": [],
+    "friday": [],
+    "saturday": [],
+    "sunday": []
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "networkStatus": {
+    "isTimeSynchronized": true,
+    "connectionMedium": "wifi",
+    "wifi": {
+      "connected": true,
+      "configuredSsid": "ExampleNet",
+      "rssi": -58,
+      "ipv4": {"address": "192.0.2.23", "netmask": "255.255.255.0", "gateway": "192.0.2.1"}
+    },
+    "ethernet": {
+      "connected": false,
+      "ipv4": {"address": "10.9.8.7", "netmask": "255.255.0.0", "gateway": "10.9.0.1"}
+    }
+  },
+  "productInformation": {
+    "connectivityController": {"serialNumber": "CC0000000001", "firmwareVersion": "2.4.1", "hardwareVersion": "B"},
+    "mainController": {"serialNumber": "MC0000000001", "firmwareVersion": "2.4.0", "hardwareType": "Inspiro", "hardwareVersion": "C"}
+  },
+  "ocppStatus": {"enabled": true, "connected": true, "cpms": {"centralSystem": "HomeAssistant"}},
+  "backendStatus": {"connected": true}
+}
