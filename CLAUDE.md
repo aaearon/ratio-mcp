@@ -12,7 +12,7 @@ MCP server for the Ratio EV charger, wrapping `aioratio` (exact pin). Layout and
 
 ## MCP SDK
 
-`mcp` 2.x (`mcp.server.mcpserver.MCPServer`, snake_case fields such as `structured_content`, `is_error`, `read_only_hint`; in-memory client is `mcp.client.Client(server)`). Streamable HTTP lifespan runs once at session-manager startup, so `app_lifespan` closes the shared service for both transports. HTTP options (loopback default, Host/Origin validation always on) live in `server.http_options()` and are passed to `run()`; there is no auth yet, so never default to a non-loopback bind.
+`mcp` 2.x (`mcp.server.mcpserver.MCPServer`, snake_case fields such as `structured_content`, `is_error`, `read_only_hint`; in-memory client is `mcp.client.Client(server)`). Streamable HTTP lifespan runs once at session-manager startup, so `app_lifespan` closes the shared service for both transports. HTTP options (loopback default, Host/Origin validation always on) live in `server.http_options()`. `server.create_http_app()` wraps the SDK app in `auth.SharedSecretGate` (pure ASGI, never `BaseHTTPMiddleware`); `__main__` runs it with uvicorn directly (`access_log=False`, the path carries the secret). `RATIO_MCP_SECRET` (>= 32 chars) is required for streamable-http; accepted as `/<secret>/mcp` or `Authorization: Bearer <secret>` on `/mcp`, everything else is a bare 404. Never log or echo the secret.
 
 ## Testing the guard
 

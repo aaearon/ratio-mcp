@@ -48,6 +48,7 @@ If the charger is also driven by Home Assistant (the OCPP integration and the HA
 |----------|---------|
 | `RATIO_EMAIL`, `RATIO_PASSWORD` | Ratio account credentials (required) |
 | `RATIO_TOKEN_PATH` | Token file (kept 0600; use a persistent path in Docker) |
+| `RATIO_MCP_SECRET` | streamable-http only, required, at least 32 characters; the server refuses to start without it. Generate with `openssl rand -hex 32` |
 | `RATIO_MCP_HOST` | streamable-http bind address. Default `127.0.0.1`; any other value (e.g. `0.0.0.0`) is an explicit opt-in to network exposure |
 | `RATIO_MCP_PORT` | streamable-http port (default `8000`) |
 | `RATIO_MCP_ALLOWED_HOSTS` | Comma-separated Host headers accepted in addition to loopback, e.g. `ratio.example.com`. Needed behind a reverse proxy or in Docker |
@@ -60,7 +61,25 @@ See `.env.example`.
 `python -m ratio_mcp [mode]`:
 
 - `stdio` (default).
-- `streamable-http`, served at `/mcp`. **There is currently no authentication.** It binds `127.0.0.1` unless `RATIO_MCP_HOST` says otherwise, and DNS-rebinding protection (Host/Origin validation) is always on; use `RATIO_MCP_ALLOWED_HOSTS` for reverse-proxy hostnames. Do not expose it beyond a trusted network until auth is added.
+- `streamable-http`, shared-secret protected (see below). Binds `127.0.0.1` unless `RATIO_MCP_HOST` says otherwise, and DNS-rebinding protection (Host/Origin validation) is always on; use `RATIO_MCP_ALLOWED_HOSTS` for reverse-proxy hostnames.
+
+`python -m ratio_mcp --help` prints usage.
+
+### Shared-secret authentication (streamable-http)
+
+Single-user model: whoever holds `RATIO_MCP_SECRET` controls the charger.
+
+1. `openssl rand -hex 32`, set it as `RATIO_MCP_SECRET`.
+2. claude.ai custom connector: URL `https://<host>/mcp`, request header `Authorization: Bearer <secret>`, No sign-in.
+3. ChatGPT (no-auth connector): URL `https://<host>/<secret>/mcp`, no authentication.
+
+Anything else (wrong or missing secret, other paths, other auth schemes or extra whitespace) gets a bare `404 Not Found` with no `WWW-Authenticate` header, so clients do not start OAuth discovery. Compared with `hmac.compare_digest`.
+
+Security notes:
+
+- Serve behind an HTTPS reverse proxy only; the secret travels in clear over plain HTTP.
+- The path form puts the secret in the URL, so it lands in reverse-proxy access logs. Disable or redact them (Traefik's access log is off by default). The server itself runs uvicorn with its access log off. Prefer the header form where the client supports it.
+- The secret is long-lived. Rotate by changing the env var, restarting, and re-adding the connectors.
 
 Single worker only: the client, token file and cache are per process. The Docker image (`docker build -t ratio-mcp .`) sets `RATIO_MCP_HOST=0.0.0.0`; you must also set `RATIO_MCP_ALLOWED_HOSTS` to the hostname clients use.
 
