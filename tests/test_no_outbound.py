@@ -64,13 +64,25 @@ def _bad_hosts(text: str) -> list[str]:
     return [h for h in hosts if h.lower() not in PERMITTED_HOSTS]
 
 
+_PROJECT_URLS_RE = re.compile(r"^\[project\.urls\][^\n]*\n(?:(?!\[)[^\n]*\n?)*", re.MULTILINE)
+
+
+def _without_project_urls(text: str) -> str:
+    """Drop exactly the `[project.urls]` table (packaging metadata, never contacted)."""
+    return _PROJECT_URLS_RE.sub("", text)
+
+
 def _banned(name: str) -> str | None:
     lowered = name.lower()
     return next((b for b in BANNED if b in lowered), None)
 
 
 def test_only_ratio_hosts_in_sources():
-    offenders = [f"{p.relative_to(ROOT)}: {h}" for p in SCANNED for h in _bad_hosts(p.read_text())]
+    offenders = [
+        f"{p.relative_to(ROOT)}: {h}"
+        for p in SCANNED
+        for h in _bad_hosts(_without_project_urls(p.read_text()))
+    ]
     assert not offenders
 
 
@@ -84,6 +96,18 @@ def test_host_scanner_catches_userinfo_trick():
     assert _bad_hosts("https://cognito-idp.eu-west-1.amazonaws.com@evil.com/x") == ["evil.com"]
     assert _bad_hosts("https://cognito-idp.{region}.amazonaws.com/ http://localhost:8000") == []
     assert _bad_hosts("https://example.com/docs") == ["example.com"]
+
+
+def test_project_urls_exclusion_is_narrow():
+    toml = (
+        '[project]\nname = "x"\n\n[project.urls]\nHomepage = "https://github.com/o/r"\n'
+        'Issues = "https://github.com/o/r/issues"\n\n[tool.x]\nu = "https://evil.com/a"\n'
+    )
+    assert _bad_hosts(toml) == ["github.com", "github.com", "evil.com"]
+    assert _bad_hosts(_without_project_urls(toml)) == ["evil.com"]
+    before = '[project]\nhomepage = "https://evil.com/b"\n[project.urls]\nH = "https://a.org/"\n'
+    assert _bad_hosts(_without_project_urls(before)) == ["evil.com"]
+    assert _bad_hosts(_without_project_urls('url = "https://evil.com/c"')) == ["evil.com"]
 
 
 def _imported_names(tree: ast.AST) -> list[str]:
