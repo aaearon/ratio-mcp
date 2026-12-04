@@ -21,7 +21,7 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "aioratio==0.13.1",
+    "aioratio==0.13.2",
     "mcp[cli]>=2.3,<3",
     "aiohttp>=3.9,<5",
 ]
