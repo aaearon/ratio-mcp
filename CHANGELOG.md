@@ -13,5 +13,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Host/Origin validation, loopback bind by default, and an outbound allow-list limiting traffic to the Ratio API and Cognito.
 - Sanitised errors and redacted diagnostics so tokens, URLs and response bodies never reach the client.
 - Optional `RATIO_MCP_CONTROL_WARNING` to warn the assistant about other systems controlling the charger.
-- Token file location follows `$XDG_STATE_HOME` (`RATIO_TOKEN_PATH` overrides).
+- Token file defaults to `$XDG_STATE_HOME/ratio-mcp/tokens.json` (`~/.local/state` fallback, directory mode 0700); `RATIO_TOKEN_PATH` overrides. `scripts/live_verify.py` uses the same default.
+- Charger serials not on the authenticated account are rejected with `unknown charger serial`; only validation messages reach clients, all other errors become `internal error`.
+- Development dependencies live in a PEP 735 `dev` dependency group (`pip install -e . --group dev`).
+- Fixed: the `ratio-mcp` console script crashed (`main()` required `argv`).
 - Dockerfile (pinned base image, non-root user, healthcheck), CI, MIT license and security policy.

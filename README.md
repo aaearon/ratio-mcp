@@ -58,7 +58,8 @@ If the charger is also driven by another system (for example Home Assistant or a
 
 - Outbound host allow-list: `GuardedSession` permits only the Ratio API host and the Cognito host, https, port 443, no userinfo. Every request is checked before a socket opens.
 - No redirects are ever followed (`allow_redirects` is forced off); `trust_env` is off, so proxy env vars are ignored.
-- Errors are sanitised to fixed messages (`retry later`, `re-auth needed`, `unreachable`, `HTTP <status>`, `internal error`). Response bodies, tokens and URLs never reach the client. The `aioratio` logger is pinned to INFO.
+- Errors are sanitised to fixed messages (`retry later`, `re-auth needed`, `unreachable`, `HTTP <status>`, `internal error`). Only our own validation messages (for example `unknown charger serial`) reach the client verbatim; every other error becomes `internal error`. Response bodies, tokens and URLs never reach the client. The `aioratio` logger is pinned to INFO.
+- A serial that is not on the authenticated account is rejected with `unknown charger serial` before any URL or write lock is built.
 - `get_diagnostics` is redacted: no SSID, IP, gateway, netmask, backend URL or controller serials.
 - Known blind spots: DNS rebinding and IP-literal hosts.
 - Whoever holds the shared secret controls the charger. There are no per-user permissions.
@@ -182,7 +183,7 @@ Single worker only: the client, token file and cache are per process.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e . --group dev      # needs pip >= 25.1; or: uv pip install -e . --group dev
+.venv/bin/pip install -e . --group dev      # PEP 735 dependency group; needs pip >= 25.1, or: uv pip install -e . --group dev
 .venv/bin/pytest -q
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy
 ```
