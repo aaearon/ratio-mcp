@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- MCP server for the Ratio EV charger over stdio and streamable HTTP, built on `aioratio` 0.13.0.
+- MCP server for the Ratio EV charger over stdio and streamable HTTP, built on `aioratio` 0.13.1.
 - Read tools: `list_chargers`, `get_charger_status`, `list_vehicles`, `get_settings`, `get_diagnostics` (redacted), `get_session_history`.
 - Write tools limited to `start_charging` and `stop_charging`, sent once, never retried, with confirmation polling and explicit outcomes (`confirmed`, `unconfirmed`, `already_stopped`, `refused`).
 - Shared-secret authentication for streamable HTTP (`Authorization: Bearer`), with an opt-in secret-in-path form.
