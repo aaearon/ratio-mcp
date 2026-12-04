@@ -3,19 +3,22 @@
 import functools
 import json
 import logging
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, TypeVar
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import ValidationError
 
+from ratio_mcp.context import AppContext
 from ratio_mcp.errors import InvalidInput, raise_sanitised
 from ratio_mcp.service import RatioService
 
 log = logging.getLogger(__name__)
 
-GetService = Callable[[Context], RatioService]
+ToolContext = Context[AppContext, Any]
+GetService = Callable[[ToolContext], RatioService]
+ToolFn = TypeVar("ToolFn", bound=Callable[..., Awaitable[Any]])
 
 
 def read_only(title: str) -> ToolAnnotations:
@@ -57,15 +60,15 @@ def text_result(text: str) -> CallToolResult:
 
 
 def tool(
-    server: MCPServer,
+    server: MCPServer[AppContext],
     name: str,
     title: str,
     hint: Callable[[str], ToolAnnotations],
     description: str,
-) -> Callable:
+) -> Callable[[ToolFn], ToolFn]:
     """Register a tool. Every exception becomes a fixed, leak-free ToolError via sanitise."""
 
-    def decorate(fn: Callable) -> Callable:
+    def decorate(fn: ToolFn) -> ToolFn:
         @functools.wraps(fn)
         async def guarded(*args: Any, **kwargs: Any) -> Any:
             try:

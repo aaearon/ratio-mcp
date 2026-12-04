@@ -8,13 +8,14 @@ from typing import Annotated, Any
 from aioratio.models.charger import ChargerOverview
 from aioratio.models.diagnostics import ChargerDiagnostics
 from aioratio.models.settings import ChargeSchedule, SolarSettings, UserSettings
-from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 
 from ratio_mcp import schemas
+from ratio_mcp.context import AppContext
 from ratio_mcp.errors import InvalidInput, sanitise
 from ratio_mcp.service import RatioService, indicators_output
-from ratio_mcp.tools.common import GetService, read_only, result, tool
+from ratio_mcp.tools.common import GetService, ToolContext, read_only, result, tool
 
 SERIAL_DOC = "Charger serial number; optional when the account has exactly one charger."
 
@@ -164,8 +165,8 @@ async def _section(coro: Awaitable[Any], build: Any) -> tuple[Any, str | None]:
         return None, str(sanitise(exc))
 
 
-def register(server: MCPServer, get_service: GetService) -> None:
-    def svc(ctx: Context) -> RatioService:
+def register(server: MCPServer[AppContext], get_service: GetService) -> None:
+    def svc(ctx: ToolContext) -> RatioService:
         return get_service(ctx)
 
     @tool(
@@ -176,7 +177,9 @@ def register(server: MCPServer, get_service: GetService) -> None:
         "Read-only. Lists the chargers on the Ratio account with serial numbers and cloud "
         "connection state.",
     )
-    async def list_chargers(ctx: Context) -> Annotated[CallToolResult, schemas.ListChargersOutput]:
+    async def list_chargers(
+        ctx: ToolContext,
+    ) -> Annotated[CallToolResult, schemas.ListChargersOutput]:
         overviews = await svc(ctx).overview()
         return result(
             {
@@ -200,7 +203,7 @@ def register(server: MCPServer, get_service: GetService) -> None:
         "status. " + SERIAL_DOC,
     )
     async def get_charger_status(
-        ctx: Context, serial: str | None = None
+        ctx: ToolContext, serial: str | None = None
     ) -> Annotated[CallToolResult, schemas.ChargerStatusOutput]:
         service = svc(ctx)
         ov = _find(await service.overview(), await service.resolve_serial(serial))
@@ -235,7 +238,9 @@ def register(server: MCPServer, get_service: GetService) -> None:
         read_only,
         "Read-only. Lists the vehicles on the account; vehicle_id can be passed to start_charging.",
     )
-    async def list_vehicles(ctx: Context) -> Annotated[CallToolResult, schemas.ListVehiclesOutput]:
+    async def list_vehicles(
+        ctx: ToolContext,
+    ) -> Annotated[CallToolResult, schemas.ListVehiclesOutput]:
         return result({"vehicles": [_vehicle(v) for v in await svc(ctx).client.vehicles()]})
 
     @tool(
@@ -247,7 +252,7 @@ def register(server: MCPServer, get_service: GetService) -> None:
         "omitted and reported under errors. " + SERIAL_DOC,
     )
     async def get_settings(
-        ctx: Context, serial: str | None = None
+        ctx: ToolContext, serial: str | None = None
     ) -> Annotated[CallToolResult, schemas.SettingsOutput]:
         service = svc(ctx)
         sn = await service.resolve_serial(serial)
@@ -277,7 +282,7 @@ def register(server: MCPServer, get_service: GetService) -> None:
         "status only. Network addresses, SSID and server URLs are never returned. " + SERIAL_DOC,
     )
     async def get_diagnostics(
-        ctx: Context, serial: str | None = None
+        ctx: ToolContext, serial: str | None = None
     ) -> Annotated[CallToolResult, schemas.DiagnosticsOutput]:
         service = svc(ctx)
         sn = await service.resolve_serial(serial)
@@ -293,7 +298,7 @@ def register(server: MCPServer, get_service: GetService) -> None:
         "end are optional ISO 8601 dates or datetimes (naive values are UTC), e.g. 2025-12-01.",
     )
     async def get_session_history(
-        ctx: Context,
+        ctx: ToolContext,
         begin: str | None = None,
         end: str | None = None,
         next_token: str | None = None,

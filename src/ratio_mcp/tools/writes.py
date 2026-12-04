@@ -2,11 +2,12 @@
 
 from typing import Annotated
 
-from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult
 
 from ratio_mcp import schemas
-from ratio_mcp.tools.common import GetService, result, start_hint, stop_hint, tool
+from ratio_mcp.context import AppContext
+from ratio_mcp.tools.common import GetService, ToolContext, result, start_hint, stop_hint, tool
 
 OUTCOMES = (
     "Returns outcome: 'confirmed' = the new state was observed within the confirmation "
@@ -18,7 +19,9 @@ OUTCOMES = (
 SERIAL_DOC = "serial is optional when the account has exactly one charger."
 
 
-def register(server: MCPServer, get_service: GetService, control_warning: str = "") -> None:
+def register(
+    server: MCPServer[AppContext], get_service: GetService, control_warning: str = ""
+) -> None:
     extra = f" {control_warning}" if control_warning else ""
 
     @tool(
@@ -34,7 +37,7 @@ def register(server: MCPServer, get_service: GetService, control_warning: str = 
         + extra,
     )
     async def start_charging(
-        ctx: Context, serial: str | None = None, vehicle_id: str | None = None
+        ctx: ToolContext, serial: str | None = None, vehicle_id: str | None = None
     ) -> Annotated[CallToolResult, schemas.WriteResultOutput]:
         service = get_service(ctx)
         sn = await service.resolve_serial(serial)
@@ -48,7 +51,7 @@ def register(server: MCPServer, get_service: GetService, control_warning: str = 
         "Stops the active charge session. " + OUTCOMES + " " + SERIAL_DOC + extra,
     )
     async def stop_charging(
-        ctx: Context, serial: str | None = None
+        ctx: ToolContext, serial: str | None = None
     ) -> Annotated[CallToolResult, schemas.WriteResultOutput]:
         service = get_service(ctx)
         sn = await service.resolve_serial(serial)

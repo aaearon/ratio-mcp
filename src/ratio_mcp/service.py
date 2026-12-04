@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal
+from typing import Any, Literal, TypeGuard
 
 from aioratio.client import RatioClient
 from aioratio.exceptions import (
@@ -84,6 +84,11 @@ def _stop_confirmed(ind: Indicators | None) -> bool:
     return ind.charging_state in NOT_CHARGING_STATES and not ind.is_charge_session_active
 
 
+def _is_client(client: RatioClient | Callable[[], RatioClient]) -> TypeGuard[RatioClient]:
+    """Anything with the client API is a client; any other callable is a lazy factory."""
+    return not callable(client) or hasattr(client, "charger_overview")
+
+
 class RatioService:
     def __init__(
         self,
@@ -97,10 +102,12 @@ class RatioService:
         command_timeout: float = COMMAND_TIMEOUT,
         poll_interval: float = POLL_INTERVAL,
     ) -> None:
-        self._client_or_factory: Any = client
-        self._client: Any = (
-            None if callable(client) and not hasattr(client, "charger_overview") else client
-        )
+        self._factory: Callable[[], RatioClient] | None = None
+        self._client: RatioClient | None = None
+        if _is_client(client):
+            self._client = client
+        elif callable(client):
+            self._factory = client
         self.session = session
         self._clock = clock
         self._sleep = sleep or asyncio.sleep
@@ -132,7 +139,8 @@ class RatioService:
     @property
     def client(self) -> RatioClient:
         if self._client is None:
-            self._client = self._client_or_factory()
+            assert self._factory is not None
+            self._client = self._factory()
         return self._client
 
     # -- reads ---------------------------------------------------------------

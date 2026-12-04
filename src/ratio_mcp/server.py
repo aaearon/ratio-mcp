@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -75,7 +76,7 @@ async def close_shared_service() -> None:
 
 
 @asynccontextmanager
-async def app_lifespan(server: MCPServer):
+async def app_lifespan(server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
     """Server lifespan: stdio runs it once per process, streamable HTTP once at startup of
     the session manager. Either way the shared service is closed when it ends."""
     try:
@@ -84,12 +85,12 @@ async def app_lifespan(server: MCPServer):
         await close_shared_service()
 
 
-def _build(server: MCPServer, warning: str) -> MCPServer:
+def _build(server: MCPServer[AppContext], warning: str) -> MCPServer[AppContext]:
     register_tools(server, get_service, warning)
     return server
 
 
-def create_server() -> MCPServer:
+def create_server() -> MCPServer[AppContext]:
     """stdio server."""
     quiet_aioratio_logging()
     require_credentials()
@@ -99,7 +100,7 @@ def create_server() -> MCPServer:
     )
 
 
-def create_http_server() -> MCPServer:
+def create_http_server() -> MCPServer[AppContext]:
     """Streamable HTTP server (unauthenticated on its own: serve it via ``create_http_app``)."""
     return create_server()
 

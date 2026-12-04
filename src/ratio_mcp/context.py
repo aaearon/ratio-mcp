@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from mcp.server.mcpserver import Context
 
@@ -44,6 +45,6 @@ def control_warning() -> str:
     return os.environ.get("RATIO_MCP_CONTROL_WARNING", "").strip()
 
 
-def get_service(ctx: Context) -> RatioService:
+def get_service(ctx: Context[AppContext, Any]) -> RatioService:
     """The shared RatioService for this request."""
     return ctx.request_context.lifespan_context.service
