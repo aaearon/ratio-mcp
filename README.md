@@ -69,11 +69,11 @@ See `.env.example`.
 
 Single-user model: whoever holds `RATIO_MCP_SECRET` controls the charger.
 
-1. `openssl rand -hex 32`, set it as `RATIO_MCP_SECRET`.
+1. `openssl rand -hex 32`, set it as `RATIO_MCP_SECRET`. The secret must match `[A-Za-z0-9_-]{32,}` (it is used verbatim in a URL path); anything else is refused at startup. In a Docker `--env-file`, do not quote the value: quotes become part of the secret.
 2. claude.ai custom connector: URL `https://<host>/mcp`, request header `Authorization: Bearer <secret>`, No sign-in.
 3. ChatGPT (no-auth connector): URL `https://<host>/<secret>/mcp`, no authentication.
 
-Anything else (wrong or missing secret, other paths, other auth schemes or extra whitespace) gets a bare `404 Not Found` with no `WWW-Authenticate` header, so clients do not start OAuth discovery. Compared with `hmac.compare_digest`.
+Anything else (wrong or missing secret, other paths, other auth schemes, or leading/doubled spaces in the header; the `Bearer` scheme name is case-insensitive and trailing whitespace is stripped by the HTTP parser, so it never reaches the gate) gets a bare `404 Not Found` with no `WWW-Authenticate` header, so clients do not start OAuth discovery. Compared with `hmac.compare_digest`.
 
 Security notes:
 
