@@ -66,7 +66,6 @@ def test_bearer_header_reaches_mcp(client):
         ("/mcp", {"authorization": "Bearer short"}),
         ("/mcp", {"authorization": f"Bearer  {SECRET}"}),
         ("/mcp", {"authorization": f"Bearer {SECRET} "}),
-        ("/mcp", {"authorization": f"bearer {SECRET}"}),
         ("/mcp", {"authorization": f"Basic {SECRET}"}),
         ("/mcp", {"authorization": SECRET}),
         ("/" + "0" * 64 + "/mcp", {}),
@@ -178,3 +177,117 @@ def test_main_help_prints_usage():
     res = _run_main("--help")
     assert res.returncode == 0
     assert "streamable-http" in res.stdout
+
+
+@pytest.mark.parametrize(
+    "bad", ["a/" + "b" * 31, "a?" + "b" * 31, "a#" + "b" * 31, "a%" + "b" * 31,
+            'a"' + "b" * 31, "a'" + "b" * 31, "a " + "b" * 31]
+)
+def test_require_secret_refuses_unsafe_charset(monkeypatch, bad):
+    monkeypatch.setenv("RATIO_MCP_SECRET", bad)
+    with pytest.raises(RuntimeError, match="RATIO_MCP_SECRET") as exc:
+        require_secret()
+    assert bad not in str(exc.value)
+
+
+def test_require_secret_accepts_hex64(monkeypatch):
+    monkeypatch.setenv("RATIO_MCP_SECRET", "0f" * 32)
+    assert require_secret() == "0f" * 32
+
+
+async def _drive(scope, messages=()):
+    from ratio_mcp.auth import SharedSecretGate
+
+    reached = []
+    sent = []
+    queue = list(messages)
+
+    async def app(s, r, snd):
+        reached.append(s)
+
+    async def receive():
+        return queue.pop(0) if queue else {"type": "websocket.disconnect"}
+
+    async def send(m):
+        sent.append(m)
+
+    await SharedSecretGate(app, SECRET)(scope, receive, send)
+    return reached, sent
+
+
+def _http_scope(path, raw_path=None, headers=()):
+    return {"type": "http", "method": "POST", "path": path,
+            "raw_path": (raw_path or path).encode(), "headers": list(headers)}
+
+
+@pytest.mark.anyio
+async def test_path_must_start_with_slash():
+    reached, sent = await _drive(_http_scope(f"x/{SECRET}/mcp"))
+    assert not reached and sent[0]["status"] == 404
+
+
+@pytest.mark.anyio
+async def test_encoded_slash_variant_rejected():
+    scope = _http_scope(f"/{SECRET}/mcp", raw_path=f"/{SECRET}%2Fmcp")
+    reached, sent = await _drive(scope)
+    assert not reached and sent[0]["status"] == 404
+
+
+@pytest.mark.anyio
+async def test_websocket_closed_without_reaching_app():
+    reached, sent = await _drive(
+        {"type": "websocket", "path": f"/{SECRET}/mcp", "headers": []},
+        [{"type": "websocket.connect"}],
+    )
+    assert not reached
+    assert sent == [{"type": "websocket.close", "code": 1008}]
+
+
+@pytest.mark.parametrize("scheme", ["bearer", "BEARER", "BeArEr"])
+def test_bearer_scheme_case_insensitive(client, scheme):
+    assert _post(client, "/mcp", authorization=f"{scheme} {SECRET}").status_code == 200
+
+
+@pytest.mark.parametrize("value", [f" Bearer {SECRET}", f"Bearer\t{SECRET}", f"Bearer{SECRET}"])
+def test_bearer_malformed_rejected(client, value):
+    assert _post(client, "/mcp", authorization=value).status_code == 404
+
+
+def test_path_session_id_not_replayable_on_mcp_without_secret(client):
+    res = _post(client, f"/{SECRET}/mcp")
+    sid = res.headers["mcp-session-id"]
+    again = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "ping"},
+                        headers={**HEADERS, "mcp-session-id": sid})
+    assert again.status_code == 404
+
+
+def test_duplicate_authorization_headers_correct_second_rejected(client):
+    res = client.post(
+        "/mcp", json=INIT,
+        headers=[*HEADERS.items(), ("authorization", "Bearer " + "w" * 40),
+                 ("authorization", f"Bearer {SECRET}")],
+    )
+    assert res.status_code == 404
+
+
+def test_percent_encoded_mcp_without_auth_404(client):
+    assert _post(client, "/%6dcp").status_code == 404
+
+
+@pytest.mark.parametrize("method", ["GET", "DELETE", "OPTIONS"])
+def test_other_methods_without_auth_404(client, method):
+    res = client.request(method, "/mcp", headers=HEADERS)
+    assert res.status_code == 404 and res.text == "Not Found"
+
+
+def test_main_disables_server_header(monkeypatch):
+    import uvicorn
+
+    from ratio_mcp import __main__ as entry
+
+    seen = {}
+    monkeypatch.setenv("RATIO_MCP_SECRET", SECRET)
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: seen.update(kw))
+    assert entry.main(["streamable-http"]) == 0
+    assert seen["server_header"] is False
+    assert seen["access_log"] is False
