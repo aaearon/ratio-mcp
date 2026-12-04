@@ -8,11 +8,16 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
-
 from starlette.types import ASGIApp
 
 from ratio_mcp.auth import SharedSecretGate, allow_path_secret, require_secret
-from ratio_mcp.context import AppContext, control_warning, get_service, require_credentials, token_path
+from ratio_mcp.context import (
+    AppContext,
+    control_warning,
+    get_service,
+    require_credentials,
+    token_path,
+)
 from ratio_mcp.errors import quiet_aioratio_logging
 from ratio_mcp.service import RatioService
 from ratio_mcp.session import build_session

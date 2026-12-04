@@ -1,8 +1,7 @@
 """RatioService: serial resolution, TTL cache, construction."""
 
-from typing import Any
-
 import asyncio
+from typing import Any
 
 import pytest
 from aioratio.client import RatioClient

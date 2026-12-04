@@ -17,7 +17,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 MIN_SECRET_LENGTH = 32
 MCP_PATH = "/mcp"
-_SECRET_RE = re.compile(r"[A-Za-z0-9_-]{%d,}" % MIN_SECRET_LENGTH)
+_SECRET_RE = re.compile(rf"[A-Za-z0-9_-]{{{MIN_SECRET_LENGTH},}}")
 _BEARER_PREFIX = b"bearer "
 
 

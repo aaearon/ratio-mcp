@@ -11,7 +11,6 @@ from mcp.server.mcpserver import Context
 from ratio_mcp.service import RatioService
 
 
-
 @dataclass
 class AppContext:
     service: RatioService

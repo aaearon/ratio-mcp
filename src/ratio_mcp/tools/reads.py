@@ -205,7 +205,7 @@ def register(server: MCPServer, get_service: GetService) -> None:
         )
         out: dict[str, Any] = {"serial_number": sn}
         errors: dict[str, str] = {}
-        for name, (value, error) in zip(("user", "solar", "schedule"), parts):
+        for name, (value, error) in zip(("user", "solar", "schedule"), parts, strict=True):
             if error is None:
                 out[name] = value
             else:

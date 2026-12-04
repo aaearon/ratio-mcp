@@ -17,6 +17,7 @@ from aioratio.exceptions import (
 )
 from mcp.server.mcpserver.exceptions import ToolError
 
+
 class InvalidInput(ValueError):
     """Raised by our own input validation; its message is safe to show the client."""
 

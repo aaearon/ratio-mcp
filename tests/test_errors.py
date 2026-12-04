@@ -1,5 +1,6 @@
 """sanitise() must emit fixed messages and never leak exception text."""
 
+import json
 import logging
 import traceback
 
@@ -17,7 +18,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from ratio_mcp import errors
 
 SECRET = "eyJFAKE.TOKEN.secret-value-123"
-BODY = '{"message":"user tim@example.com not found","token":"%s"}' % SECRET
+BODY = json.dumps({"message": "user tim@example.com not found", "token": SECRET}, separators=(",", ":"))
 URL = "https://evil.example.net/leak?token=" + SECRET
 
 

@@ -5,6 +5,7 @@ import json
 import time
 
 import aiohttp
+import aioratio.auth as aioratio_auth
 import pytest
 from aiohttp import web
 from aioratio import const
@@ -13,7 +14,6 @@ from aioratio.client import RatioClient
 from aioratio.exceptions import RatioConnectionError
 from aioratio.token_store import MemoryTokenStore, TokenBundle
 
-import aioratio.auth as aioratio_auth
 from ratio_mcp import session as session_mod
 from ratio_mcp.session import ALLOWED_HOSTS, HostNotAllowed, build_session, check_url
 

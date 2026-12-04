@@ -8,10 +8,10 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from aioresponses import aioresponses
-from aioratio import const
 from aiohttp import ClientResponse
+from aioratio import const
 from aioratio.token_store import JsonFileTokenStore, TokenBundle
+from aioresponses import aioresponses
 from mcp.client import Client
 
 from ratio_mcp import server as srv

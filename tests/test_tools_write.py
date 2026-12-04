@@ -90,9 +90,10 @@ async def test_control_warning_is_appended_to_both_write_tools():
 @pytest.mark.parametrize("name", ["start_charging", "stop_charging"])
 @pytest.mark.parametrize("bad", ["..", ".", "NOPE", "P0/x"])
 async def test_writes_reject_unknown_serial_without_lock_or_request(name, bad):
+    from mcp.server.mcpserver import MCPServer
+
     from ratio_mcp.service import RatioService
     from ratio_mcp.tools import register_tools
-    from mcp.server.mcpserver import MCPServer
 
     client = ToolClient(chargers=[idle(SERIAL)], reads=[idle(SERIAL)])
     service = RatioService(client)

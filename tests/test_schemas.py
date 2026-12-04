@@ -1,6 +1,6 @@
 """Output schemas validate through MCPServer; fixtures stay in sync with aioratio models."""
 
-from typing import Annotated, Any
+from typing import Any
 
 import pytest
 from aioratio.models.charger import ChargerOverview
@@ -8,15 +8,12 @@ from aioratio.models.diagnostics import ChargerDiagnostics
 from aioratio.models.history import SessionHistoryPage
 from aioratio.models.settings import ChargeSchedule, SolarSettings, UserSettings
 from aioratio.models.vehicle import Vehicle
-from mcp.server.mcpserver.utilities.func_metadata import func_metadata
-from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 
 from ratio_mcp import schemas
 
 from .fakes import _validate_via_mcpserver
 from .fixtures import SOURCES, load
-
 
 SCHEMA_NAMES = [
     "ListChargersOutput",
