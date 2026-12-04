@@ -48,6 +48,7 @@ If the charger is also driven by Home Assistant (the OCPP integration and the HA
 |----------|---------|
 | `RATIO_EMAIL`, `RATIO_PASSWORD` | Ratio account credentials (required) |
 | `RATIO_TOKEN_PATH` | Token file (kept 0600; use a persistent path in Docker) |
+| `RATIO_MCP_ALLOW_PATH_SECRET` | streamable-http only, optional; `1`/`true`/`yes` enables the `/<secret>/mcp` path form, anything else (default) disables it |
 | `RATIO_MCP_SECRET` | streamable-http only, required, at least 32 characters; the server refuses to start without it. Generate with `openssl rand -hex 32` |
 | `RATIO_MCP_HOST` | streamable-http bind address. Default `127.0.0.1`; any other value (e.g. `0.0.0.0`) is an explicit opt-in to network exposure |
 | `RATIO_MCP_PORT` | streamable-http port (default `8000`) |
@@ -70,15 +71,16 @@ See `.env.example`.
 Single-user model: whoever holds `RATIO_MCP_SECRET` controls the charger.
 
 1. `openssl rand -hex 32`, set it as `RATIO_MCP_SECRET`. The secret must match `[A-Za-z0-9_-]{32,}` (it is used verbatim in a URL path); anything else is refused at startup. In a Docker `--env-file`, do not quote the value: quotes become part of the secret.
-2. claude.ai custom connector: URL `https://<host>/mcp`, request header `Authorization: Bearer <secret>`, No sign-in.
-3. ChatGPT (no-auth connector): URL `https://<host>/<secret>/mcp`, no authentication.
+2. claude.ai custom connector: URL `https://<host>/mcp`, request header `Authorization: Bearer <secret>`, No sign-in. The header form is the default and always on.
+3. ChatGPT web/mobile: use OpenAI's Secure MCP Tunnel. Run `tunnel-client` near the server, point it at the server's `/mcp`, and inject the bearer header via `mcp.extra_headers` from an env/file reference (do not inline the secret). Add the Host the tunnel uses (e.g. the compose service name) to `RATIO_MCP_ALLOWED_HOSTS`.
+4. Fallback for clients that cannot send headers: set `RATIO_MCP_ALLOW_PATH_SECRET=1` (only `1`, `true` or `yes`, case-insensitive; anything else, including unset, disables it) and use `https://<host>/<secret>/mcp`. Off by default; when off, that URL gets the same bare 404 as any unknown path.
 
 Anything else (wrong or missing secret, other paths, other auth schemes, or leading/doubled spaces in the header; the `Bearer` scheme name is case-insensitive and trailing whitespace is stripped by the HTTP parser, so it never reaches the gate) gets a bare `404 Not Found` with no `WWW-Authenticate` header, so clients do not start OAuth discovery. Compared with `hmac.compare_digest`.
 
 Security notes:
 
 - Serve behind an HTTPS reverse proxy only; the secret travels in clear over plain HTTP.
-- The path form puts the secret in the URL, so it lands in reverse-proxy access logs. Disable or redact them (Traefik's access log is off by default). The server itself runs uvicorn with its access log off. Prefer the header form where the client supports it.
+- If you enable the path form, it puts the secret in the URL, so it lands in reverse-proxy access logs. Disable or redact them (Traefik's access log is off by default). The server itself runs uvicorn with its access log off. Prefer the header form (the default).
 - The secret is long-lived. Rotate by changing the env var, restarting, and re-adding the connectors.
 
 Single worker only: the client, token file and cache are per process. The Docker image (`docker build -t ratio-mcp .`) sets `RATIO_MCP_HOST=0.0.0.0`; you must also set `RATIO_MCP_ALLOWED_HOSTS` to the hostname clients use.
