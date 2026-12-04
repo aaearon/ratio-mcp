@@ -1,7 +1,8 @@
 """Shared-secret gate for streamable HTTP (pure ASGI, streaming-safe).
 
-Accepts the secret either as the first path segment (``/<secret>/mcp``, rewritten to
-``/mcp``) or as ``Authorization: Bearer <secret>`` on ``/mcp``. Everything else gets a bare
+Accepts ``Authorization: Bearer <secret>`` on ``/mcp``. The secret as the first path segment
+(``/<secret>/mcp``, rewritten to ``/mcp``) is accepted only when explicitly enabled
+(``RATIO_MCP_ALLOW_PATH_SECRET``); otherwise it is treated like any other path. Everything else gets a bare
 404 with no ``WWW-Authenticate``. The secret is never logged or echoed.
 """
 
@@ -31,14 +32,20 @@ def require_secret() -> str:
     return secret
 
 
+def allow_path_secret() -> bool:
+    """True only if RATIO_MCP_ALLOW_PATH_SECRET is exactly 1/true/yes (case-insensitive)."""
+    return os.environ.get("RATIO_MCP_ALLOW_PATH_SECRET", "").lower() in ("1", "true", "yes")
+
+
 def _digest(value: bytes) -> bytes:
     # Fixed-length digests so the comparison does not depend on the candidate's length.
     return hashlib.sha256(value).digest()
 
 
 class SharedSecretGate:
-    def __init__(self, app: ASGIApp, secret: str) -> None:
+    def __init__(self, app: ASGIApp, secret: str, allow_path_secret: bool = False) -> None:
         self._app = app
+        self._allow_path = allow_path_secret
         self._secret = _digest(secret.encode())
         self._bearer = self._secret
 
@@ -73,6 +80,8 @@ class SharedSecretGate:
             token = header[len(_BEARER_PREFIX):] if has_scheme else b""
             ok = self._matches(self._bearer, token)
             return scope if ok and has_scheme else None
+        if not self._allow_path:
+            return None
         _, _, rest = path.partition("/")
         segment, _, tail = rest.partition("/")
         # Always compare, so timing does not reveal whether the shape matched.

@@ -30,7 +30,8 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.setenv("RATIO_PASSWORD", "pw")
     monkeypatch.setenv("RATIO_TOKEN_PATH", str(tmp_path / "tokens.json"))
     monkeypatch.setenv("RATIO_MCP_SECRET", SECRET)
-    for name in ("RATIO_MCP_HOST", "RATIO_MCP_PORT", "RATIO_MCP_ALLOWED_HOSTS"):
+    for name in ("RATIO_MCP_HOST", "RATIO_MCP_PORT", "RATIO_MCP_ALLOWED_HOSTS",
+                 "RATIO_MCP_ALLOW_PATH_SECRET"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -40,18 +41,25 @@ def client():
         yield c
 
 
+@pytest.fixture
+def path_client(monkeypatch):
+    monkeypatch.setenv("RATIO_MCP_ALLOW_PATH_SECRET", "1")
+    with TestClient(srv.create_http_app(), base_url="http://127.0.0.1:8000") as c:
+        yield c
+
+
 def _post(client, path, **headers):
     return client.post(path, json=INIT, headers={**HEADERS, **headers})
 
 
-def test_path_secret_reaches_mcp(client):
-    res = _post(client, f"/{SECRET}/mcp")
+def test_path_secret_reaches_mcp(path_client):
+    res = _post(path_client, f"/{SECRET}/mcp")
     assert res.status_code == 200
     assert '"name":"ratio-mcp"' in res.text
 
 
-def test_path_secret_keeps_query_string(client):
-    assert _post(client, f"/{SECRET}/mcp?x=1").status_code == 200
+def test_path_secret_keeps_query_string(path_client):
+    assert _post(path_client, f"/{SECRET}/mcp?x=1").status_code == 200
 
 
 def test_bearer_header_reaches_mcp(client):
@@ -95,15 +103,15 @@ def test_bearer_not_honoured_on_other_paths(client):
     assert res.status_code == 404
 
 
-def test_foreign_host_rejected_even_with_valid_secret(client):
-    res = _post(client, f"/{SECRET}/mcp", host="evil.example")
+def test_foreign_host_rejected_even_with_valid_secret(path_client):
+    res = _post(path_client, f"/{SECRET}/mcp", host="evil.example")
     assert res.status_code == 421
-    res = _post(client, "/mcp", authorization=f"Bearer {SECRET}", host="evil.example")
+    res = _post(path_client, "/mcp", authorization=f"Bearer {SECRET}", host="evil.example")
     assert res.status_code == 421
 
 
-def test_foreign_origin_rejected_even_with_valid_secret(client):
-    res = _post(client, f"/{SECRET}/mcp", origin="https://evil.example")
+def test_foreign_origin_rejected_even_with_valid_secret(path_client):
+    res = _post(path_client, f"/{SECRET}/mcp", origin="https://evil.example")
     assert res.status_code == 403
 
 
@@ -114,7 +122,8 @@ def test_lifespan_still_closes_service():
     assert service.session.closed
 
 
-def test_secret_never_logged(caplog):
+def test_secret_never_logged(caplog, monkeypatch):
+    monkeypatch.setenv("RATIO_MCP_ALLOW_PATH_SECRET", "1")
     caplog.set_level(logging.DEBUG)
     with TestClient(srv.create_http_app(), base_url="http://127.0.0.1:8000") as c:
         _post(c, f"/{SECRET}/mcp")
@@ -211,7 +220,7 @@ async def _drive(scope, messages=()):
     async def send(m):
         sent.append(m)
 
-    await SharedSecretGate(app, SECRET)(scope, receive, send)
+    await SharedSecretGate(app, SECRET, allow_path_secret=True)(scope, receive, send)
     return reached, sent
 
 
@@ -253,7 +262,8 @@ def test_bearer_malformed_rejected(client, value):
     assert _post(client, "/mcp", authorization=value).status_code == 404
 
 
-def test_path_session_id_not_replayable_on_mcp_without_secret(client):
+def test_path_session_id_not_replayable_on_mcp_without_secret(path_client):
+    client = path_client
     res = _post(client, f"/{SECRET}/mcp")
     sid = res.headers["mcp-session-id"]
     again = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "ping"},
@@ -291,3 +301,28 @@ def test_main_disables_server_header(monkeypatch):
     assert entry.main(["streamable-http"]) == 0
     assert seen["server_header"] is False
     assert seen["access_log"] is False
+
+
+def test_path_secret_disabled_by_default(client):
+    res = _post(client, f"/{SECRET}/mcp")
+    assert res.status_code == 404 and res.text == "Not Found"
+    assert "www-authenticate" not in res.headers
+
+
+def test_bearer_still_works_by_default(client):
+    assert _post(client, "/mcp", authorization=f"Bearer {SECRET}").status_code == 200
+
+
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "Yes", "yes"])
+def test_path_secret_enabled_by_flag(monkeypatch, value):
+    monkeypatch.setenv("RATIO_MCP_ALLOW_PATH_SECRET", value)
+    with TestClient(srv.create_http_app(), base_url="http://127.0.0.1:8000") as c:
+        assert _post(c, f"/{SECRET}/mcp").status_code == 200
+        assert _post(c, "/mcp", authorization=f"Bearer {SECRET}").status_code == 200
+
+
+@pytest.mark.parametrize("value", ["on", "2", "0", "false", "", " ", "y", "truee"])
+def test_path_secret_invalid_flag_disables(monkeypatch, value):
+    monkeypatch.setenv("RATIO_MCP_ALLOW_PATH_SECRET", value)
+    with TestClient(srv.create_http_app(), base_url="http://127.0.0.1:8000") as c:
+        assert _post(c, f"/{SECRET}/mcp").status_code == 404

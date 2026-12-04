@@ -3,8 +3,8 @@ import sys
 USAGE = """usage: python -m ratio_mcp [stdio | streamable-http]
 
   stdio             (default) serve over stdin/stdout
-  streamable-http   serve /mcp and /<RATIO_MCP_SECRET>/mcp; requires RATIO_MCP_SECRET
-                    (>= 32 chars); bind via RATIO_MCP_HOST / RATIO_MCP_PORT
+  streamable-http   serve /mcp (Bearer RATIO_MCP_SECRET); requires RATIO_MCP_SECRET
+                    (>= 32 chars); /<secret>/mcp only if RATIO_MCP_ALLOW_PATH_SECRET=1; bind via RATIO_MCP_HOST / RATIO_MCP_PORT
 """
 
 

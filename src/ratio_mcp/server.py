@@ -11,7 +11,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 
 from starlette.types import ASGIApp
 
-from ratio_mcp.auth import SharedSecretGate, require_secret
+from ratio_mcp.auth import SharedSecretGate, allow_path_secret, require_secret
 from ratio_mcp.context import AppContext, get_service, require_credentials, token_path
 from ratio_mcp.errors import quiet_aioratio_logging
 from ratio_mcp.service import RatioService
@@ -97,11 +97,12 @@ def create_http_app() -> ASGIApp:
     Raises RuntimeError if RATIO_MCP_SECRET is unset or too short.
     """
     secret = require_secret()
+    allow_path = allow_path_secret()
     options = http_options()
     app = create_http_server().streamable_http_app(
         host=options["host"], transport_security=options["transport_security"]
     )
-    return SharedSecretGate(app, secret)
+    return SharedSecretGate(app, secret, allow_path)
 
 
 LOOPBACK_HOSTS = ("127.0.0.1:*", "localhost:*", "[::1]:*")
