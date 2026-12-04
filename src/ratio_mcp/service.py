@@ -98,7 +98,9 @@ class RatioService:
         poll_interval: float = POLL_INTERVAL,
     ) -> None:
         self._client_or_factory: Any = client
-        self._client: Any = None if callable(client) and not hasattr(client, "charger_overview") else client
+        self._client: Any = (
+            None if callable(client) and not hasattr(client, "charger_overview") else client
+        )
         self.session = session
         self._clock = clock
         self._sleep = sleep or asyncio.sleep

@@ -21,9 +21,18 @@ SERIAL_DOC = "serial is optional when the account has exactly one charger."
 def register(server: MCPServer, get_service: GetService, control_warning: str = "") -> None:
     extra = f" {control_warning}" if control_warning else ""
 
-    @tool(server, "start_charging", "Start Charging", start_hint,
-          "Starts a charge session. " + OUTCOMES + " " + SERIAL_DOC
-          + " vehicle_id (from list_vehicles) is optional." + extra)
+    @tool(
+        server,
+        "start_charging",
+        "Start Charging",
+        start_hint,
+        "Starts a charge session. "
+        + OUTCOMES
+        + " "
+        + SERIAL_DOC
+        + " vehicle_id (from list_vehicles) is optional."
+        + extra,
+    )
     async def start_charging(
         ctx: Context, serial: str | None = None, vehicle_id: str | None = None
     ) -> Annotated[CallToolResult, schemas.WriteResultOutput]:
@@ -31,8 +40,13 @@ def register(server: MCPServer, get_service: GetService, control_warning: str = 
         sn = await service.resolve_serial(serial)
         return result(dict(await service.start_charging(sn, vehicle_id)))
 
-    @tool(server, "stop_charging", "Stop Charging", stop_hint,
-          "Stops the active charge session. " + OUTCOMES + " " + SERIAL_DOC + extra)
+    @tool(
+        server,
+        "stop_charging",
+        "Stop Charging",
+        stop_hint,
+        "Stops the active charge session. " + OUTCOMES + " " + SERIAL_DOC + extra,
+    )
     async def stop_charging(
         ctx: Context, serial: str | None = None
     ) -> Annotated[CallToolResult, schemas.WriteResultOutput]:

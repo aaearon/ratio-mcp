@@ -16,7 +16,9 @@ from mcp.types import CallToolResult, TextContent
 from tests.fixtures import load
 
 
-def overview(name: str = "overview_idle", *, serial: str | None = None, **ind: Any) -> ChargerOverview:
+def overview(
+    name: str = "overview_idle", *, serial: str | None = None, **ind: Any
+) -> ChargerOverview:
     """Build a ChargerOverview from a fixture; ``ind`` overrides wire-key indicators.
 
     A value of ``...`` deletes the key; ``indicators=None`` is not supported (use raw()).
@@ -44,8 +46,13 @@ class FakeClient:
     """Scripted stand-in for RatioClient. Each script entry is a value, an exception
     (raised), or the string ``"hang"`` (never returns)."""
 
-    def __init__(self, *, chargers: list[ChargerOverview] | None = None,
-                 reads: list[Any] | None = None, command: Any = None) -> None:
+    def __init__(
+        self,
+        *,
+        chargers: list[ChargerOverview] | None = None,
+        reads: list[Any] | None = None,
+        command: Any = None,
+    ) -> None:
         self.chargers = chargers or []
         self.reads = list(reads or [])
         self.command = command
@@ -113,9 +120,7 @@ def _validate_via_mcpserver(td, payload: dict) -> None:
 
     meta = func_metadata(_stub)
     assert meta.output_schema is not None
-    result = CallToolResult(
-        content=[TextContent(type="text", text="")], structured_content=payload
-    )
+    result = CallToolResult(content=[TextContent(type="text", text="")], structured_content=payload)
     meta.convert_result(result)
 
 

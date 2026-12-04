@@ -116,7 +116,10 @@ async def test_create_always_uses_the_supplied_guarded_session(tmp_path):
     session = build_session()
     try:
         svc = RatioService.create(
-            email="a@example.com", password="pw", token_path=str(tmp_path / "t.json"), session=session
+            email="a@example.com",
+            password="pw",
+            token_path=str(tmp_path / "t.json"),
+            session=session,
         )
         assert svc.session is session
         client = svc.client
@@ -131,7 +134,9 @@ def test_create_rejects_unguarded_session(tmp_path):
     unguarded: Any = object()
     with pytest.raises(TypeError):
         RatioService.create(
-            email="a@example.com", password="pw", token_path=str(tmp_path / "t.json"),
+            email="a@example.com",
+            password="pw",
+            token_path=str(tmp_path / "t.json"),
             session=unguarded,
         )
 

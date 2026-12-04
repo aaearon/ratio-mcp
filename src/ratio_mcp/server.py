@@ -130,7 +130,9 @@ def http_options() -> dict[str, Any]:
     """
     host = os.environ.get("RATIO_MCP_HOST", "").strip() or "127.0.0.1"
     port = int(os.environ.get("RATIO_MCP_PORT", "").strip() or 8000)
-    extra = [h.strip() for h in os.environ.get("RATIO_MCP_ALLOWED_HOSTS", "").split(",") if h.strip()]
+    extra = [
+        h.strip() for h in os.environ.get("RATIO_MCP_ALLOWED_HOSTS", "").split(",") if h.strip()
+    ]
     security = TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
         allowed_hosts=[*LOOPBACK_HOSTS, *extra],

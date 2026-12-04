@@ -18,7 +18,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 from ratio_mcp import errors
 
 SECRET = "eyJFAKE.TOKEN.secret-value-123"
-BODY = json.dumps({"message": "user tim@example.com not found", "token": SECRET}, separators=(",", ":"))
+BODY = json.dumps(
+    {"message": "user tim@example.com not found", "token": SECRET}, separators=(",", ":")
+)
 URL = "https://evil.example.net/leak?token=" + SECRET
 
 

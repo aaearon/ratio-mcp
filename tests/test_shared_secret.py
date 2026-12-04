@@ -30,8 +30,12 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.setenv("RATIO_PASSWORD", "pw")
     monkeypatch.setenv("RATIO_TOKEN_PATH", str(tmp_path / "tokens.json"))
     monkeypatch.setenv("RATIO_MCP_SECRET", SECRET)
-    for name in ("RATIO_MCP_HOST", "RATIO_MCP_PORT", "RATIO_MCP_ALLOWED_HOSTS",
-                 "RATIO_MCP_ALLOW_PATH_SECRET"):
+    for name in (
+        "RATIO_MCP_HOST",
+        "RATIO_MCP_PORT",
+        "RATIO_MCP_ALLOWED_HOSTS",
+        "RATIO_MCP_ALLOW_PATH_SECRET",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -166,7 +170,10 @@ def _run_main(*args, secret=None):
         env["RATIO_MCP_SECRET"] = secret
     return subprocess.run(
         [sys.executable, "-m", "ratio_mcp", *args],
-        env=env, capture_output=True, text=True, timeout=30,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
 
 
@@ -189,8 +196,16 @@ def test_main_help_prints_usage():
 
 
 @pytest.mark.parametrize(
-    "bad", ["a/" + "b" * 31, "a?" + "b" * 31, "a#" + "b" * 31, "a%" + "b" * 31,
-            'a"' + "b" * 31, "a'" + "b" * 31, "a " + "b" * 31]
+    "bad",
+    [
+        "a/" + "b" * 31,
+        "a?" + "b" * 31,
+        "a#" + "b" * 31,
+        "a%" + "b" * 31,
+        'a"' + "b" * 31,
+        "a'" + "b" * 31,
+        "a " + "b" * 31,
+    ],
 )
 def test_require_secret_refuses_unsafe_charset(monkeypatch, bad):
     monkeypatch.setenv("RATIO_MCP_SECRET", bad)
@@ -225,8 +240,13 @@ async def _drive(scope, messages=()):
 
 
 def _http_scope(path, raw_path=None, headers=()):
-    return {"type": "http", "method": "POST", "path": path,
-            "raw_path": (raw_path or path).encode(), "headers": list(headers)}
+    return {
+        "type": "http",
+        "method": "POST",
+        "path": path,
+        "raw_path": (raw_path or path).encode(),
+        "headers": list(headers),
+    }
 
 
 @pytest.mark.anyio
@@ -266,16 +286,23 @@ def test_path_session_id_not_replayable_on_mcp_without_secret(path_client):
     client = path_client
     res = _post(client, f"/{SECRET}/mcp")
     sid = res.headers["mcp-session-id"]
-    again = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "ping"},
-                        headers={**HEADERS, "mcp-session-id": sid})
+    again = client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 2, "method": "ping"},
+        headers={**HEADERS, "mcp-session-id": sid},
+    )
     assert again.status_code == 404
 
 
 def test_duplicate_authorization_headers_correct_second_rejected(client):
     res = client.post(
-        "/mcp", json=INIT,
-        headers=[*HEADERS.items(), ("authorization", "Bearer " + "w" * 40),
-                 ("authorization", f"Bearer {SECRET}")],
+        "/mcp",
+        json=INIT,
+        headers=[
+            *HEADERS.items(),
+            ("authorization", "Bearer " + "w" * 40),
+            ("authorization", f"Bearer {SECRET}"),
+        ],
     )
     assert res.status_code == 404
 

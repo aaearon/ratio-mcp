@@ -84,9 +84,7 @@ def test_loopback_opt_in_does_not_open_other_hosts():
     with pytest.raises(HostNotAllowed):
         check_url("http://evil.com/x", allowed_hosts={"127.0.0.1"}, allow_http_loopback=True)
     with pytest.raises(HostNotAllowed):
-        check_url(
-            f"http://{API_HOST}/x", allowed_hosts={API_HOST}, allow_http_loopback=True
-        )
+        check_url(f"http://{API_HOST}/x", allowed_hosts={API_HOST}, allow_http_loopback=True)
 
 
 # --- local server harness ---------------------------------------------------

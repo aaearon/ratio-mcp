@@ -24,21 +24,32 @@ def read_only(title: str) -> ToolAnnotations:
 
 def start_hint(title: str) -> ToolAnnotations:
     """Starting twice is not the same as once only in that it can be refused; not destructive."""
-    return ToolAnnotations(title=title, read_only_hint=False, destructive_hint=False,
-                           idempotent_hint=False, open_world_hint=True)
+    return ToolAnnotations(
+        title=title,
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=True,
+    )
 
 
 def stop_hint(title: str) -> ToolAnnotations:
     """Interrupts a session; repeating it leaves the same end state."""
-    return ToolAnnotations(title=title, read_only_hint=False, destructive_hint=True,
-                           idempotent_hint=True, open_world_hint=True)
+    return ToolAnnotations(
+        title=title,
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=True,
+        open_world_hint=True,
+    )
 
 
 def result(structured: dict[str, Any], text: str | None = None) -> CallToolResult:
     """Structured result; text defaults to the JSON of ``structured``."""
     body = json.dumps(structured, indent=2) if text is None else text
-    return CallToolResult(content=[TextContent(type="text", text=body)],
-                          structured_content=structured)
+    return CallToolResult(
+        content=[TextContent(type="text", text=body)], structured_content=structured
+    )
 
 
 def text_result(text: str) -> CallToolResult:
@@ -46,7 +57,11 @@ def text_result(text: str) -> CallToolResult:
 
 
 def tool(
-    server: MCPServer, name: str, title: str, hint: Callable[[str], ToolAnnotations], description: str
+    server: MCPServer,
+    name: str,
+    title: str,
+    hint: Callable[[str], ToolAnnotations],
+    description: str,
 ) -> Callable:
     """Register a tool. Every exception becomes a fixed, leak-free ToolError via sanitise."""
 
@@ -62,8 +77,9 @@ def tool(
                 log.error("error in %s: %s", name, type(exc).__name__)
                 raise_sanitised(exc)
 
-        server.tool(name=name, title=title, description=description,
-                    annotations=hint(title))(guarded)
+        server.tool(name=name, title=title, description=description, annotations=hint(title))(
+            guarded
+        )
         return fn
 
     return decorate

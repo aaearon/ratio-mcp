@@ -20,8 +20,14 @@ from ratio_mcp.session import GuardedSession
 from tests.fixtures import load
 
 TOOLS = {
-    "list_chargers", "get_charger_status", "list_vehicles", "get_settings",
-    "get_diagnostics", "get_session_history", "start_charging", "stop_charging",
+    "list_chargers",
+    "get_charger_status",
+    "list_vehicles",
+    "get_settings",
+    "get_diagnostics",
+    "get_session_history",
+    "start_charging",
+    "stop_charging",
 }
 SECRET_EMAIL = "secret.user@example.invalid"
 SECRET_PASSWORD = "hunter2-very-secret"
@@ -187,15 +193,18 @@ async def test_end_to_end_smoke_with_preseeded_tokens(tmp_path):
     store = JsonFileTokenStore(str(tmp_path / "tokens.json"))
     await store.save(
         TokenBundle(
-            access_token="at", id_token=_jwt("user-1"), refresh_token="rt",
+            access_token="at",
+            id_token=_jwt("user-1"),
+            refresh_token="rt",
             expires_at=time.time() + 3600,
         )
     )
     server = srv.create_server()
     url = re.compile(re.escape(const.API_BASE_URL) + r"/users/user-1/chargers/status.*")
     with aioresponses() as mocked:
-        mocked.get(url, payload=[load("overview_idle")], repeat=True,
-                       response_class=_CompatResponse)
+        mocked.get(
+            url, payload=[load("overview_idle")], repeat=True, response_class=_CompatResponse
+        )
         async with Client(server) as client:
             res = await client.call_tool("list_chargers", {})
     assert not res.is_error

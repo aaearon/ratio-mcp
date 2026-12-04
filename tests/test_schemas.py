@@ -61,7 +61,11 @@ def test_realistic_payloads_validate():
         {
             "serial_number": "P1",
             "user": {
-                "start_mode": {"value": "Auto", "allowed_values": ["Auto"], "is_change_allowed": True},
+                "start_mode": {
+                    "value": "Auto",
+                    "allowed_values": ["Auto"],
+                    "is_change_allowed": True,
+                },
                 "maximum_charging_current": {"value": 16.0, "lower": 6.0, "upper": 32.0},
             },
             "solar": {"sun_on_delay_minutes": {"value": 3.0}},
@@ -199,18 +203,41 @@ CASES = [
     ("overview_charging", ChargerOverview, set()),
     ("overview_idle", ChargerOverview, set()),
     ("session_history_page", SessionHistoryPage, set()),
-    ("user_settings", UserSettings, {f"{k}.isChangeAllowed" for k in (
-        "minimumChargingCurrent", "maximumChargingCurrent")}),
-    ("solar_settings", SolarSettings, {f"{k}.isChangeAllowed" for k in (
-        "smartSolarStartingCurrent", "pureSolarStartingCurrent",
-        "sunOffDelayMinutes", "sunOnDelayMinutes")}),
-    ("charge_schedule", ChargeSchedule, {
-        "weekSchedule.isChangeAllowed", "weekSchedule.maxSessionsPerDay",
-        "weekSchedule.chargingMode", "weekSchedule.chargingMode.value",
-        "weekSchedule.chargingMode.isChangeAllowed", "weekSchedule.chargingMode.allowedValues",
-        "enabled.isChangeAllowed", "randomizedTimeOffsetEnabled.isChangeAllowed",
-        "scheduleType.isChangeAllowed", "scheduleType.allowedValues",
-        "delayedStart.isChangeAllowed"}),
+    (
+        "user_settings",
+        UserSettings,
+        {f"{k}.isChangeAllowed" for k in ("minimumChargingCurrent", "maximumChargingCurrent")},
+    ),
+    (
+        "solar_settings",
+        SolarSettings,
+        {
+            f"{k}.isChangeAllowed"
+            for k in (
+                "smartSolarStartingCurrent",
+                "pureSolarStartingCurrent",
+                "sunOffDelayMinutes",
+                "sunOnDelayMinutes",
+            )
+        },
+    ),
+    (
+        "charge_schedule",
+        ChargeSchedule,
+        {
+            "weekSchedule.isChangeAllowed",
+            "weekSchedule.maxSessionsPerDay",
+            "weekSchedule.chargingMode",
+            "weekSchedule.chargingMode.value",
+            "weekSchedule.chargingMode.isChangeAllowed",
+            "weekSchedule.chargingMode.allowedValues",
+            "enabled.isChangeAllowed",
+            "randomizedTimeOffsetEnabled.isChangeAllowed",
+            "scheduleType.isChangeAllowed",
+            "scheduleType.allowedValues",
+            "delayedStart.isChangeAllowed",
+        },
+    ),
     ("diagnostics", ChargerDiagnostics, set()),
 ]
 

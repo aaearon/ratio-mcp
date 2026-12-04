@@ -86,8 +86,16 @@ async def test_get_diagnostics_is_redacted():
     assert out["backend_connected"] is True
     blob = json.dumps(out)
     for secret in (
-        "ExampleNet", "192.0.2.23", "192.0.2.1", "255.255.255.0", "10.9.8.7",
-        "10.9.0.1", "255.255.0.0", "HomeAssistant", "CC0000000001", "MC0000000001",
+        "ExampleNet",
+        "192.0.2.23",
+        "192.0.2.1",
+        "255.255.255.0",
+        "10.9.8.7",
+        "10.9.0.1",
+        "255.255.0.0",
+        "HomeAssistant",
+        "CC0000000001",
+        "MC0000000001",
     ):
         assert secret not in blob
     for key in ("ssid", "ipv4", "gateway", "netmask", "address", "cpms", "url"):
@@ -109,7 +117,9 @@ async def test_get_session_history_returns_exactly_one_page():
 
 async def test_get_session_history_parses_iso_dates():
     client = one_charger()
-    await call(client, "get_session_history", {"begin": "2025-12-01", "end": "2025-12-02T10:00:00Z"})
+    await call(
+        client, "get_session_history", {"begin": "2025-12-01", "end": "2025-12-02T10:00:00Z"}
+    )
     kw = client.history_calls[0]
     assert int(kw["begin_time"].timestamp()) == 1764547200
     assert int(kw["end_time"].timestamp()) == 1764669600

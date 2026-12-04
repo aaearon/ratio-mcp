@@ -3,8 +3,12 @@
 from .fakes import ToolClient, tool_server
 
 READS = {
-    "list_chargers", "get_charger_status", "list_vehicles",
-    "get_settings", "get_diagnostics", "get_session_history",
+    "list_chargers",
+    "get_charger_status",
+    "list_vehicles",
+    "get_settings",
+    "get_diagnostics",
+    "get_session_history",
 }
 WRITES = {"start_charging", "stop_charging"}
 

@@ -186,7 +186,10 @@ async def test_command_error_polls_but_never_resends():
     assert len(client.commands) == 1
 
 
-@pytest.mark.parametrize("err", [RatioAuthError("x"), RatioApiError("x", status=500), RatioRateLimitError("x", status=429)])
+@pytest.mark.parametrize(
+    "err",
+    [RatioAuthError("x"), RatioApiError("x", status=500), RatioRateLimitError("x", status=429)],
+)
 async def test_other_command_errors_propagate_without_retry(err):
     client = FakeClient(reads=[idle("P1")], command=err)
     with pytest.raises(type(err)):
@@ -256,7 +259,9 @@ async def test_polling_sleeps_between_reads():
 async def test_results_match_write_result_schema():
     out = await _svc(FakeClient(reads=[idle("P1"), charging("P1")])).start_charging("P1")
     assert set(out) <= set(WriteResultOutput.__annotations__)
-    assert set(out["indicators"]) <= set(WriteResultOutput.__annotations__["indicators"].__args__[0].__annotations__)
+    assert set(out["indicators"]) <= set(
+        WriteResultOutput.__annotations__["indicators"].__args__[0].__annotations__
+    )
     assert out["outcome"] in {"confirmed", "unconfirmed", "already_stopped", "refused"}
 
 
@@ -351,7 +356,9 @@ async def test_401_resend_is_a_wire_level_duplicate_but_one_library_call():
             return reads.pop(0) if len(reads) > 1 else reads[0]
 
         client.charger_overview = fake_read
-        svc = RatioService(client, clock=Clock(), sleep=fast_sleep, confirm_timeout=0.5, poll_interval=0.001)
+        svc = RatioService(
+            client, clock=Clock(), sleep=fast_sleep, confirm_timeout=0.5, poll_interval=0.001
+        )
         out = await svc.start_charging("P1")
         assert out["outcome"] == "confirmed"
         assert calls["n"] == 1  # library method: exactly once
@@ -390,7 +397,9 @@ async def test_blocked_redirect_during_polling_is_unconfirmed_not_a_crash():
             return await real_pre(serial)
 
         client.charger_overview = pre_then_real
-        svc = RatioService(client, clock=Clock(), sleep=fast_sleep, confirm_timeout=0.1, poll_interval=0.001)
+        svc = RatioService(
+            client, clock=Clock(), sleep=fast_sleep, confirm_timeout=0.1, poll_interval=0.001
+        )
         out = await svc.stop_charging("P1")
         assert out["outcome"] == "unconfirmed"
     finally:
@@ -468,8 +477,12 @@ async def test_non_ambiguous_failures_propagate(err):
 async def test_command_deadline_counts_as_ambiguous_timeout():
     client = FakeClient(reads=[idle("P1"), charging("P1")], command="hang")
     svc = RatioService(
-        client, clock=Clock(), sleep=fast_sleep, confirm_timeout=0.5,
-        poll_interval=0.001, command_timeout=0.05,
+        client,
+        clock=Clock(),
+        sleep=fast_sleep,
+        confirm_timeout=0.5,
+        poll_interval=0.001,
+        command_timeout=0.05,
     )
     out = await svc.start_charging("P1")
     assert out["outcome"] == "confirmed"
@@ -479,8 +492,12 @@ async def test_command_deadline_counts_as_ambiguous_timeout():
 async def test_command_deadline_without_proof_is_unconfirmed():
     client = FakeClient(reads=[idle("P1")], command="hang")
     svc = RatioService(
-        client, clock=Clock(), sleep=fast_sleep, confirm_timeout=0.05,
-        poll_interval=0.001, command_timeout=0.05,
+        client,
+        clock=Clock(),
+        sleep=fast_sleep,
+        confirm_timeout=0.05,
+        poll_interval=0.001,
+        command_timeout=0.05,
     )
     out = await svc.start_charging("P1")
     assert out["outcome"] == "unconfirmed"

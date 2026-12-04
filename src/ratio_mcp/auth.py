@@ -77,7 +77,7 @@ class SharedSecretGate:
                     break
             # RFC 7235: scheme is case-insensitive; exactly one space before the token.
             has_scheme = header[: len(_BEARER_PREFIX)].lower() == _BEARER_PREFIX
-            token = header[len(_BEARER_PREFIX):] if has_scheme else b""
+            token = header[len(_BEARER_PREFIX) :] if has_scheme else b""
             ok = self._matches(self._bearer, token)
             return scope if ok and has_scheme else None
         if not self._allow_path:
@@ -94,10 +94,14 @@ class SharedSecretGate:
 
 async def _not_found(send: Send) -> None:
     body = b"Not Found"
-    await send({
-        "type": "http.response.start",
-        "status": 404,
-        "headers": [(b"content-type", b"text/plain; charset=utf-8"),
-                    (b"content-length", str(len(body)).encode())],
-    })
+    await send(
+        {
+            "type": "http.response.start",
+            "status": 404,
+            "headers": [
+                (b"content-type", b"text/plain; charset=utf-8"),
+                (b"content-length", str(len(body)).encode()),
+            ],
+        }
+    )
     await send({"type": "http.response.body", "body": body})

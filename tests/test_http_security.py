@@ -72,5 +72,7 @@ def test_configured_allowed_host_is_accepted(monkeypatch):
     monkeypatch.setenv("RATIO_MCP_ALLOWED_HOSTS", "ratio.example.invalid, other.example.invalid")
     options = srv.http_options()
     assert _post(options, host="ratio.example.invalid") == 200
-    assert _post(options, host="ratio.example.invalid", origin="https://ratio.example.invalid") == 200
+    assert (
+        _post(options, host="ratio.example.invalid", origin="https://ratio.example.invalid") == 200
+    )
     assert _post(options, host="evil.example") == 421
