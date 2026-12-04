@@ -10,20 +10,23 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 MIN_SECRET_LENGTH = 32
 MCP_PATH = "/mcp"
+_SECRET_RE = re.compile(r"[A-Za-z0-9_-]{%d,}" % MIN_SECRET_LENGTH)
+_BEARER_PREFIX = b"bearer "
 
 
 def require_secret() -> str:
     """Return RATIO_MCP_SECRET or raise; the message never contains the value."""
     secret = os.environ.get("RATIO_MCP_SECRET", "").strip()
-    if len(secret) < MIN_SECRET_LENGTH:
+    if not _SECRET_RE.fullmatch(secret):
         raise RuntimeError(
             f"RATIO_MCP_SECRET must be set to at least {MIN_SECRET_LENGTH} characters "
-            "for streamable-http (generate one with: openssl rand -hex 32)"
+            "of [A-Za-z0-9_-] for streamable-http (generate one with: openssl rand -hex 32)"
         )
     return secret
 
@@ -37,7 +40,7 @@ class SharedSecretGate:
     def __init__(self, app: ASGIApp, secret: str) -> None:
         self._app = app
         self._secret = _digest(secret.encode())
-        self._bearer = _digest(b"Bearer " + secret.encode())
+        self._bearer = self._secret
 
     def _matches(self, expected: bytes, candidate: bytes) -> bool:
         return hmac.compare_digest(expected, _digest(candidate))
@@ -65,12 +68,17 @@ class SharedSecretGate:
                 if name == b"authorization":
                     header = value
                     break
-            return scope if self._matches(self._bearer, header) else None
+            # RFC 7235: scheme is case-insensitive; exactly one space before the token.
+            has_scheme = header[: len(_BEARER_PREFIX)].lower() == _BEARER_PREFIX
+            token = header[len(_BEARER_PREFIX):] if has_scheme else b""
+            ok = self._matches(self._bearer, token)
+            return scope if ok and has_scheme else None
         _, _, rest = path.partition("/")
         segment, _, tail = rest.partition("/")
         # Always compare, so timing does not reveal whether the shape matched.
         ok = self._matches(self._secret, segment.encode())
-        if ok and tail == MCP_PATH[1:]:
+        raw: bytes = scope.get("raw_path") or b""
+        if ok and path.startswith("/") and tail == MCP_PATH[1:] and b"%" not in raw.split(b"?")[0]:
             return {**scope, "path": MCP_PATH, "raw_path": MCP_PATH.encode()}
         return None
 
