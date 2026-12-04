@@ -41,10 +41,33 @@ async def test_all_tools_registered():
     assert {t.name for t in await server.list_tools()} == TOOLS
 
 
-def test_instructions_warn_about_dual_control():
-    assert "OCPP" in srv.INSTRUCTIONS
+def test_instructions_list_tools_without_owner_warning():
     for tool in TOOLS:
         assert tool in srv.INSTRUCTIONS
+    assert "OCPP" not in srv.INSTRUCTIONS and "Home Assistant" not in srv.INSTRUCTIONS
+
+
+async def test_default_server_has_no_owner_warning(monkeypatch):
+    monkeypatch.delenv("RATIO_MCP_CONTROL_WARNING", raising=False)
+    server = srv.create_server()
+    assert "Home Assistant" not in server.instructions and "OCPP" not in server.instructions
+    for t in await server.list_tools():
+        assert "Home Assistant" not in t.description and "OCPP" not in t.description
+
+
+async def test_control_warning_env_reaches_instructions_and_write_tools(monkeypatch):
+    monkeypatch.setenv("RATIO_MCP_CONTROL_WARNING", "  Solar optimiser may override.  ")
+    server = srv.create_server()
+    assert server.instructions.endswith("Solar optimiser may override.")
+    descs = {t.name: t.description for t in await server.list_tools()}
+    for name in ("start_charging", "stop_charging"):
+        assert "Solar optimiser may override." in descs[name]
+    assert "Solar optimiser" not in descs["get_settings"]
+
+
+async def test_blank_control_warning_is_ignored(monkeypatch):
+    monkeypatch.setenv("RATIO_MCP_CONTROL_WARNING", "   ")
+    assert "Warning" not in srv.create_server().instructions
 
 
 async def test_service_is_shared_and_uses_guarded_session():
@@ -59,11 +82,34 @@ async def test_token_path_is_honoured(tmp_path):
     assert str(service.client._token_store._path) == str(tmp_path / "tokens.json")
 
 
-async def test_token_path_defaults(monkeypatch):
+async def test_token_path_defaults_to_xdg_state(monkeypatch, tmp_path):
     monkeypatch.delenv("RATIO_TOKEN_PATH")
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     from ratio_mcp.context import token_path
 
-    assert token_path() == "/data/ratio-tokens.json"
+    path = token_path()
+    assert path == str(tmp_path / "state" / "ratio-mcp" / "tokens.json")
+    parent = tmp_path / "state" / "ratio-mcp"
+    assert parent.is_dir() and (parent.stat().st_mode & 0o777) == 0o700
+
+
+async def test_token_path_defaults_to_home_local_state(monkeypatch, tmp_path):
+    monkeypatch.delenv("RATIO_TOKEN_PATH")
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from ratio_mcp.context import token_path
+
+    assert token_path() == str(tmp_path / ".local/state/ratio-mcp/tokens.json")
+    assert ((tmp_path / ".local/state/ratio-mcp").stat().st_mode & 0o777) == 0o700
+
+
+async def test_explicit_token_path_creates_nothing(monkeypatch, tmp_path):
+    target = tmp_path / "nested" / "t.json"
+    monkeypatch.setenv("RATIO_TOKEN_PATH", str(target))
+    from ratio_mcp.context import token_path
+
+    assert token_path() == str(target)
+    assert not target.parent.exists()
 
 
 async def test_shutdown_closes_client_then_session(monkeypatch):

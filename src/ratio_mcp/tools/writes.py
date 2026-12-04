@@ -8,11 +8,6 @@ from mcp.types import CallToolResult
 from ratio_mcp import schemas
 from ratio_mcp.tools.common import GetService, result, start_hint, stop_hint, tool
 
-HA_WARNING = (
-    "WARNING: this charger is also controlled by the Home Assistant OCPP integration and the "
-    "Home Assistant ratio integration, which may override this command after it is applied "
-    "(for example by re-enabling or disabling charging). "
-)
 OUTCOMES = (
     "Returns outcome: 'confirmed' = the new state was observed within the confirmation "
     "window (it can still be overridden afterwards); 'unconfirmed' = the command was sent but "
@@ -23,10 +18,12 @@ OUTCOMES = (
 SERIAL_DOC = "serial is optional when the account has exactly one charger."
 
 
-def register(server: MCPServer, get_service: GetService) -> None:
+def register(server: MCPServer, get_service: GetService, control_warning: str = "") -> None:
+    extra = f" {control_warning}" if control_warning else ""
+
     @tool(server, "start_charging", "Start Charging", start_hint,
-          "Starts a charge session. " + HA_WARNING + OUTCOMES + " " + SERIAL_DOC
-          + " vehicle_id (from list_vehicles) is optional.")
+          "Starts a charge session. " + OUTCOMES + " " + SERIAL_DOC
+          + " vehicle_id (from list_vehicles) is optional." + extra)
     async def start_charging(
         ctx: Context, serial: str | None = None, vehicle_id: str | None = None
     ) -> Annotated[CallToolResult, schemas.WriteResultOutput]:
@@ -35,7 +32,7 @@ def register(server: MCPServer, get_service: GetService) -> None:
         return result(dict(await service.start_charging(sn, vehicle_id)))
 
     @tool(server, "stop_charging", "Stop Charging", stop_hint,
-          "Stops the active charge session. " + HA_WARNING + OUTCOMES + " " + SERIAL_DOC)
+          "Stops the active charge session. " + OUTCOMES + " " + SERIAL_DOC + extra)
     async def stop_charging(
         ctx: Context, serial: str | None = None
     ) -> Annotated[CallToolResult, schemas.WriteResultOutput]:

@@ -158,12 +158,12 @@ class ToolClient(FakeClient):
         return self._get(self.page)
 
 
-def tool_server(client: FakeClient) -> MCPServer:
+def tool_server(client: FakeClient, control_warning: str = "") -> MCPServer:
     """A MCPServer server with the tools registered against a RatioService over ``client``."""
     from ratio_mcp.service import RatioService
     from ratio_mcp.tools import register_tools
 
     service = RatioService(client, sleep=fast_sleep, poll_interval=0.001, confirm_timeout=0.05)
     server = MCPServer("test")
-    register_tools(server, lambda ctx: service)
+    register_tools(server, lambda ctx: service, control_warning)
     return server
