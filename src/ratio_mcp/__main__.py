@@ -24,8 +24,9 @@ def main(argv: list[str]) -> int:
             print(f"ratio-mcp: {exc}", file=sys.stderr)
             return 1
         options = http_options()
-        # Access log off: it would record the secret-bearing path.
-        uvicorn.run(app, host=options["host"], port=options["port"], access_log=False)
+        # Access log off (it would record the secret-bearing path); no Server header.
+        uvicorn.run(app, host=options["host"], port=options["port"], access_log=False,
+                    server_header=False)
         return 0
     if transport == "stdio":
         from ratio_mcp.server import create_server
