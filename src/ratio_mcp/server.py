@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
@@ -25,6 +26,13 @@ from ratio_mcp.session import build_session
 from ratio_mcp.tools import register_tools
 
 NAME = "ratio-mcp"
+
+
+def _package_version() -> str:
+    try:
+        return version(NAME)
+    except PackageNotFoundError:
+        return "0+unknown"
 
 
 def build_instructions(control_warning: str = "") -> str:
@@ -96,7 +104,13 @@ def create_server() -> MCPServer[AppContext]:
     require_credentials()
     warning = control_warning()  # read once, at construction
     return _build(
-        MCPServer(NAME, instructions=build_instructions(warning), lifespan=app_lifespan), warning
+        MCPServer(
+            NAME,
+            version=_package_version(),
+            instructions=build_instructions(warning),
+            lifespan=app_lifespan,
+        ),
+        warning,
     )
 
 

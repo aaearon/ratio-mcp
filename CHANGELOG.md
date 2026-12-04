@@ -16,5 +16,6 @@ All notable changes to this project are documented here. The format follows [Kee
 - Token file defaults to `$XDG_STATE_HOME/ratio-mcp/tokens.json` (`~/.local/state` fallback, directory mode 0700); `RATIO_TOKEN_PATH` overrides. `scripts/live_verify.py` uses the same default.
 - Charger serials not on the authenticated account are rejected with `unknown charger serial`; only validation messages reach clients, all other errors become `internal error`.
 - Development dependencies live in a PEP 735 `dev` dependency group (`pip install -e . --group dev`).
+- Fixed: `initialize` returned an empty `serverInfo.version`; it now reports the installed package version (`0+unknown` if not installed).
 - Fixed: the `ratio-mcp` console script crashed (`main()` required `argv`).
 - Dockerfile (pinned base image, non-root user, healthcheck), CI, MIT license and security policy.

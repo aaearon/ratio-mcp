@@ -211,3 +211,11 @@ async def test_end_to_end_smoke_with_preseeded_tokens(tmp_path):
     assert "P00000000000001" in json.dumps(res.structured_content)
     assert SECRET_PASSWORD not in json.dumps(res.model_dump(mode="json"))
     assert os.stat(tmp_path / "tokens.json").st_mode & 0o777 == 0o600
+
+
+async def test_initialize_reports_package_version():
+    from importlib.metadata import version
+
+    async with Client(srv.create_server()) as client:
+        assert client.server_info is not None
+        assert client.server_info.version == version("ratio-mcp")
