@@ -14,21 +14,8 @@ from pydantic import ValidationError
 
 from ratio_mcp import schemas
 
+from .fakes import _validate_via_fastmcp
 from .fixtures import SOURCES, load
-
-
-def _validate_via_fastmcp(td, payload: dict) -> None:
-    """Validate through FuncMetadata.convert_result, as FastMCP does in production."""
-
-    def _stub() -> Annotated[CallToolResult, td]:  # pragma: no cover - body unused
-        ...
-
-    meta = func_metadata(_stub)
-    assert meta.output_schema is not None
-    result = CallToolResult(
-        content=[TextContent(type="text", text="")], structuredContent=payload
-    )
-    meta.convert_result(result)
 
 
 SCHEMA_NAMES = [

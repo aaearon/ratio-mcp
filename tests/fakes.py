@@ -2,9 +2,16 @@
 
 import asyncio
 import copy
-from typing import Any
+from typing import Annotated, Any
 
 from aioratio.models.charger import ChargerOverview
+from aioratio.models.diagnostics import ChargerDiagnostics
+from aioratio.models.history import SessionHistoryPage
+from aioratio.models.settings import ChargeSchedule, SolarSettings, UserSettings
+from aioratio.models.vehicle import Vehicle
+from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.utilities.func_metadata import func_metadata
+from mcp.types import CallToolResult, TextContent
 
 from tests.fixtures import load
 
@@ -96,3 +103,67 @@ class Clock:
 
 async def fast_sleep(_: float) -> None:
     await asyncio.sleep(0.001)
+
+
+def _validate_via_fastmcp(td, payload: dict) -> None:
+    """Validate through FuncMetadata.convert_result, as FastMCP does in production."""
+
+    def _stub() -> Annotated[CallToolResult, td]:  # pragma: no cover - body unused
+        ...
+
+    meta = func_metadata(_stub)
+    assert meta.output_schema is not None
+    result = CallToolResult(
+        content=[TextContent(type="text", text="")], structuredContent=payload
+    )
+    meta.convert_result(result)
+
+
+class ToolClient(FakeClient):
+    """FakeClient plus the read endpoints the tools use; each may be an exception."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.user: Any = UserSettings.from_dict(load("user_settings"))
+        self.solar: Any = SolarSettings.from_dict(load("solar_settings"))
+        self.schedule: Any = ChargeSchedule.from_dict(load("charge_schedule"))
+        self.diag: Any = ChargerDiagnostics.from_dict(load("diagnostics"))
+        self.page: Any = SessionHistoryPage.from_dict(load("session_history_page"))
+        self.vehicle_list: Any = [Vehicle.from_dict(v) for v in load("vehicles")["vehicles"]]
+        self.history_calls: list[dict[str, Any]] = []
+
+    @staticmethod
+    def _get(value: Any) -> Any:
+        if isinstance(value, BaseException):
+            raise value
+        return value
+
+    async def user_settings(self, serial: str) -> Any:
+        return self._get(self.user)
+
+    async def solar_settings(self, serial: str) -> Any:
+        return self._get(self.solar)
+
+    async def charge_schedule(self, serial: str) -> Any:
+        return self._get(self.schedule)
+
+    async def diagnostics(self, serial: str) -> Any:
+        return self._get(self.diag)
+
+    async def vehicles(self) -> Any:
+        return self._get(self.vehicle_list)
+
+    async def session_history(self, **kwargs: Any) -> Any:
+        self.history_calls.append(kwargs)
+        return self._get(self.page)
+
+
+def tool_server(client: FakeClient) -> FastMCP:
+    """A FastMCP server with the tools registered against a RatioService over ``client``."""
+    from ratio_mcp.service import RatioService
+    from ratio_mcp.tools import register_tools
+
+    service = RatioService(client, sleep=fast_sleep, poll_interval=0.001, confirm_timeout=0.05)
+    server = FastMCP("test")
+    register_tools(server, lambda ctx: service)
+    return server
