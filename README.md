@@ -99,7 +99,42 @@ All of these need the HTTP setup above, reachable over HTTPS.
 
 **Codex and ChatGPT desktop.** Add a custom MCP server with URL `https://<host>/mcp` and a bearer token read from an environment variable holding the secret. In Codex that is `bearer_token_env_var` in the server's entry in `config.toml`. Don't commit the secret.
 
-**ChatGPT web and mobile.** These can't send a custom `Authorization` header to an arbitrary URL. OpenAI's Secure MCP Tunnel works around that: run its `tunnel-client` next to the server (same Docker network, pointing at `http://ratio-mcp:8000/mcp`) and configure it to add `Authorization: Bearer <secret>` to forwarded requests. Add `ratio-mcp:8000` to `RATIO_MCP_ALLOWED_HOSTS`. The tunnel client's options are OpenAI's and change; follow their current documentation.
+**ChatGPT web and mobile.** These can't send a custom `Authorization` header to an arbitrary URL. OpenAI's Secure MCP Tunnel works around that: run its `tunnel-client` next to the server (same Docker network, pointing at `http://ratio-mcp:8000/mcp`) and configure it to add `Authorization: Bearer <secret>` to forwarded requests. Add `ratio-mcp:8000` to `RATIO_MCP_ALLOWED_HOSTS`. An example `docker-compose.yml`:
+
+```yaml
+services:
+  ratio-mcp:
+    build: .
+    command: ["python", "-m", "ratio_mcp", "streamable-http"]
+    env_file: .env          # RATIO_EMAIL, RATIO_PASSWORD, RATIO_MCP_SECRET (unquoted)
+    environment:
+      RATIO_MCP_ALLOWED_HOSTS: "ratio-mcp:8000"
+    volumes:
+      - ratio-data:/data
+
+  tunnel:
+    image: ghcr.io/openai/tunnel-client
+    depends_on: [ratio-mcp]
+    environment:
+      MCP_SERVER_URL: http://ratio-mcp:8000/mcp
+      MCP_EXTRA_HEADERS: "Authorization: file:/run/secrets/ratio_mcp_bearer"
+      MCP_OAUTH_DISCOVERY: disabled
+    command: ["--control-plane.api-key=file:/run/secrets/openai_tunnel_api_key"]
+    secrets:
+      - ratio_mcp_bearer
+      - openai_tunnel_api_key
+
+secrets:
+  ratio_mcp_bearer:
+    file: ./secrets/ratio_mcp_bearer      # one line: Bearer <secret>
+  openai_tunnel_api_key:
+    file: ./secrets/openai_tunnel_api_key
+
+volumes:
+  ratio-data:
+```
+
+The server reads its secret from `RATIO_MCP_SECRET`, not from a file. The `ratio_mcp_bearer` file holds the full header value, `Bearer <secret>`. The `tunnel-client` options are OpenAI's and may change, so check their current documentation. In ChatGPT, set the connector's connection to Tunnel and authentication to none.
 
 ## Tools
 
