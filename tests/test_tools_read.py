@@ -5,11 +5,11 @@ from typing import Any
 
 import pytest
 from aioratio.exceptions import RatioApiError, RatioConnectionError
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 
 from ratio_mcp import schemas
 
-from .fakes import ToolClient, _validate_via_fastmcp, charging, idle, tool_server
+from .fakes import ToolClient, _validate_via_mcpserver, charging, idle, tool_server
 
 SERIAL = "P00000000000001"
 
@@ -18,7 +18,7 @@ async def call(client: ToolClient, name: str, args: dict[str, Any] | None = None
     server = tool_server(client)
     out = await server.call_tool(name, args or {})
     # call_tool returns (content, structured) for structured-output tools
-    return out[1] if isinstance(out, tuple) else out.structuredContent
+    return out[1] if isinstance(out, tuple) else out.structured_content
 
 
 def one_charger() -> ToolClient:
@@ -28,7 +28,7 @@ def one_charger() -> ToolClient:
 async def test_list_chargers():
     out = await call(one_charger(), "list_chargers")
     assert out["chargers"][0]["serial_number"] == SERIAL
-    _validate_via_fastmcp(schemas.ListChargersOutput, out)
+    _validate_via_mcpserver(schemas.ListChargersOutput, out)
 
 
 async def test_get_charger_status():
@@ -36,7 +36,7 @@ async def test_get_charger_status():
     assert out["serial_number"] == SERIAL
     assert out["indicators"]["is_charge_session_active"] is True
     assert out["actual_charging_power_w"]
-    _validate_via_fastmcp(schemas.ChargerStatusOutput, out)
+    _validate_via_mcpserver(schemas.ChargerStatusOutput, out)
 
 
 async def test_get_charger_status_unknown_serial():
@@ -53,7 +53,7 @@ async def test_get_charger_status_needs_serial_when_several():
 async def test_list_vehicles():
     out = await call(one_charger(), "list_vehicles")
     assert out["vehicles"][0]["vehicle_id"] == "veh-0001"
-    _validate_via_fastmcp(schemas.ListVehiclesOutput, out)
+    _validate_via_mcpserver(schemas.ListVehiclesOutput, out)
 
 
 async def test_get_settings_all_sections():
@@ -63,7 +63,7 @@ async def test_get_settings_all_sections():
     assert out["solar"]["smart_solar_starting_current"]["value"] == 8
     assert out["schedule"]["enabled"] is True
     assert "errors" not in out
-    _validate_via_fastmcp(schemas.SettingsOutput, out)
+    _validate_via_mcpserver(schemas.SettingsOutput, out)
 
 
 async def test_get_settings_partial_failure_is_per_section_and_sanitised():
@@ -75,12 +75,12 @@ async def test_get_settings_partial_failure_is_per_section_and_sanitised():
     assert "solar" not in out and "schedule" not in out
     assert out["errors"] == {"solar": "HTTP 500", "schedule": "unreachable"}
     assert "SECRET-BODY" not in json.dumps(out)
-    _validate_via_fastmcp(schemas.SettingsOutput, out)
+    _validate_via_mcpserver(schemas.SettingsOutput, out)
 
 
 async def test_get_diagnostics_is_redacted():
     out = await call(one_charger(), "get_diagnostics")
-    _validate_via_fastmcp(schemas.DiagnosticsOutput, out)
+    _validate_via_mcpserver(schemas.DiagnosticsOutput, out)
     assert out["main_controller"]["firmware_version"] == "2.4.0"
     assert out["connectivity_controller"]["firmware_version"] == "2.4.1"
     assert out["backend_connected"] is True
@@ -104,7 +104,7 @@ async def test_get_session_history_returns_exactly_one_page():
     assert out["sessions"][0]["begin_time"] == 1764720000
     assert out["sessions"][0]["total_charging_energy_wh"] == 18400
     assert out["sessions"][0]["vehicle"]["vehicle_id"] == "veh-0001"
-    _validate_via_fastmcp(schemas.SessionHistoryOutput, out)
+    _validate_via_mcpserver(schemas.SessionHistoryOutput, out)
 
 
 async def test_get_session_history_parses_iso_dates():

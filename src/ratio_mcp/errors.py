@@ -15,7 +15,7 @@ from aioratio.exceptions import (
     RatioConnectionError,
     RatioRateLimitError,
 )
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 
 RATE_LIMITED = "retry later"
 AUTH_FAILED = "re-auth needed"

@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult
 
 from ratio_mcp import schemas
@@ -23,7 +23,7 @@ OUTCOMES = (
 SERIAL_DOC = "serial is optional when the account has exactly one charger."
 
 
-def register(server: FastMCP, get_service: GetService) -> None:
+def register(server: MCPServer, get_service: GetService) -> None:
     @tool(server, "start_charging", "Start Charging", start_hint,
           "Starts a charge session. " + HA_WARNING + OUTCOMES + " " + SERIAL_DOC
           + " vehicle_id (from list_vehicles) is optional.")

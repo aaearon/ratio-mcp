@@ -46,7 +46,6 @@ def _origin(name: str) -> Path:
     return Path(spec.origin).parent
 
 
-OAUTH_SOURCES = sorted(_origin("mcp_oauth").rglob("*.py"))
 ARIORATIO_SOURCES = sorted(Path(aioratio.__file__).parent.rglob("*.py"))
 SRC_SOURCES = sorted((ROOT / "src").rglob("*.py"))
 SCANNED = [
@@ -72,12 +71,6 @@ def _banned(name: str) -> str | None:
 
 def test_only_ratio_hosts_in_sources():
     offenders = [f"{p.relative_to(ROOT)}: {h}" for p in SCANNED for h in _bad_hosts(p.read_text())]
-    assert not offenders
-
-
-def test_only_known_hosts_in_mcp_oauth_source():
-    assert OAUTH_SOURCES
-    offenders = [f"{p.name}: {h}" for p in OAUTH_SOURCES for h in _bad_hosts(p.read_text())]
     assert not offenders
 
 
@@ -112,7 +105,7 @@ def _imported_names(tree: ast.AST) -> list[str]:
 
 def test_no_telemetry_imports():
     offenders = []
-    for path in [*SRC_SOURCES, *OAUTH_SOURCES, *ARIORATIO_SOURCES]:
+    for path in [*SRC_SOURCES, *ARIORATIO_SOURCES]:
         for name in _imported_names(ast.parse(path.read_text())):
             if _banned(name):
                 offenders.append(f"{path.name}: {name}")

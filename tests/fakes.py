@@ -9,8 +9,8 @@ from aioratio.models.diagnostics import ChargerDiagnostics
 from aioratio.models.history import SessionHistoryPage
 from aioratio.models.settings import ChargeSchedule, SolarSettings, UserSettings
 from aioratio.models.vehicle import Vehicle
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.utilities.func_metadata import func_metadata
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.utilities.func_metadata import func_metadata
 from mcp.types import CallToolResult, TextContent
 
 from tests.fixtures import load
@@ -105,8 +105,8 @@ async def fast_sleep(_: float) -> None:
     await asyncio.sleep(0.001)
 
 
-def _validate_via_fastmcp(td, payload: dict) -> None:
-    """Validate through FuncMetadata.convert_result, as FastMCP does in production."""
+def _validate_via_mcpserver(td, payload: dict) -> None:
+    """Validate through FuncMetadata.convert_result, as MCPServer does in production."""
 
     def _stub() -> Annotated[CallToolResult, td]:  # pragma: no cover - body unused
         ...
@@ -114,7 +114,7 @@ def _validate_via_fastmcp(td, payload: dict) -> None:
     meta = func_metadata(_stub)
     assert meta.output_schema is not None
     result = CallToolResult(
-        content=[TextContent(type="text", text="")], structuredContent=payload
+        content=[TextContent(type="text", text="")], structured_content=payload
     )
     meta.convert_result(result)
 
@@ -158,12 +158,12 @@ class ToolClient(FakeClient):
         return self._get(self.page)
 
 
-def tool_server(client: FakeClient) -> FastMCP:
-    """A FastMCP server with the tools registered against a RatioService over ``client``."""
+def tool_server(client: FakeClient) -> MCPServer:
+    """A MCPServer server with the tools registered against a RatioService over ``client``."""
     from ratio_mcp.service import RatioService
     from ratio_mcp.tools import register_tools
 
     service = RatioService(client, sleep=fast_sleep, poll_interval=0.001, confirm_timeout=0.05)
-    server = FastMCP("test")
+    server = MCPServer("test")
     register_tools(server, lambda ctx: service)
     return server

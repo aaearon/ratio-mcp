@@ -1,11 +1,13 @@
-"""FastMCP app wiring: shared service, lifespan, instructions, tool registration, OAuth."""
+"""MCPServer app wiring: shared service, lifespan, instructions, tool registration, HTTP options."""
 
 from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
+from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 
 from ratio_mcp.context import AppContext, get_service, require_credentials, token_path
 from ratio_mcp.errors import quiet_aioratio_logging
@@ -60,85 +62,50 @@ async def close_shared_service() -> None:
 
 
 @asynccontextmanager
-async def shared_lifespan(server: FastMCP):
-    """Per-session lifespan: hands out the shared service and leaves it open."""
-    yield AppContext(service=_shared_service())
-
-
-@asynccontextmanager
-async def app_lifespan(server: FastMCP):
-    """stdio lifespan: one session per process, so close the service when it ends."""
+async def app_lifespan(server: MCPServer):
+    """Server lifespan: stdio runs it once per process, streamable HTTP once at startup of
+    the session manager. Either way the shared service is closed when it ends."""
     try:
         yield AppContext(service=_shared_service())
     finally:
         await close_shared_service()
 
 
-def _build(server: FastMCP) -> FastMCP:
+def _build(server: MCPServer) -> MCPServer:
     register_tools(server, get_service)
     return server
 
 
-def create_server() -> FastMCP:
+def create_server() -> MCPServer:
     """stdio server."""
     quiet_aioratio_logging()
     require_credentials()
-    return _build(FastMCP(NAME, instructions=INSTRUCTIONS, lifespan=app_lifespan))
+    return _build(MCPServer(NAME, instructions=INSTRUCTIONS, lifespan=app_lifespan))
 
 
-def _close_on_shutdown(server: FastMCP) -> None:
-    """Close the shared service and the OAuth provider when the HTTP app shuts down."""
-    build = server.streamable_http_app
-
-    def streamable_http_app():
-        app = build()
-        inner = app.router.lifespan_context
-
-        @asynccontextmanager
-        async def lifespan(application):
-            try:
-                async with inner(application):
-                    yield
-            finally:
-                try:
-                    await close_shared_service()
-                finally:
-                    provider = getattr(server, "_auth_server_provider", None)
-                    if hasattr(provider, "close"):
-                        await provider.close()
-
-        app.router.lifespan_context = lifespan
-        return app
-
-    server.streamable_http_app = streamable_http_app
+def create_http_server() -> MCPServer:
+    """Streamable HTTP server. No authentication: see ``http_options`` for network exposure."""
+    return create_server()
 
 
-def create_http_server() -> FastMCP:
-    """Plain streamable HTTP (no auth; for use behind a trusted proxy)."""
-    quiet_aioratio_logging()
-    require_credentials()
-    server = _build(FastMCP(NAME, instructions=INSTRUCTIONS, lifespan=shared_lifespan,
-                            host="0.0.0.0", port=8000))
-    _close_on_shutdown(server)
-    return server
+LOOPBACK_HOSTS = ("127.0.0.1:*", "localhost:*", "[::1]:*")
 
 
-def create_remote_server() -> FastMCP:
-    """Streamable HTTP with OAuth via mcp-oauth.
+def http_options() -> dict[str, Any]:
+    """Keyword arguments for ``run("streamable-http", ...)``.
 
-    mcp-oauth itself reads MCP_AUTH_PASSWORD, OAUTH_DB_PATH and MCP_ALLOWED_REDIRECT_HOSTS.
+    Binds 127.0.0.1:8000 unless RATIO_MCP_HOST / RATIO_MCP_PORT say otherwise. DNS-rebinding
+    protection (Host and Origin validation) is always on; RATIO_MCP_ALLOWED_HOSTS (comma
+    separated, e.g. ``ratio.example.com``) adds hosts on top of loopback for reverse proxies.
     """
-    from mcp_oauth import create_oauth_server
-
-    quiet_aioratio_logging()
-    require_credentials()
-    server = create_oauth_server(
-        "Ratio",
-        shared_lifespan,
-        issuer_url=os.environ["MCP_ISSUER_URL"],
-        title="Ratio MCP Authorization",
+    host = os.environ.get("RATIO_MCP_HOST", "").strip() or "127.0.0.1"
+    port = int(os.environ.get("RATIO_MCP_PORT", "").strip() or 8000)
+    extra = [h.strip() for h in os.environ.get("RATIO_MCP_ALLOWED_HOSTS", "").split(",") if h.strip()]
+    security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[*LOOPBACK_HOSTS, *extra],
+        allowed_origins=[
+            *(f"{scheme}://{h}" for h in [*LOOPBACK_HOSTS, *extra] for scheme in ("http", "https")),
+        ],
     )
-    server._mcp_server.instructions = INSTRUCTIONS
-    _build(server)
-    _close_on_shutdown(server)
-    return server
+    return {"host": host, "port": port, "transport_security": security}

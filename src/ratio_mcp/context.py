@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from mcp.server.fastmcp import Context
+from mcp.server.mcpserver import Context
 
 from ratio_mcp.service import RatioService
 

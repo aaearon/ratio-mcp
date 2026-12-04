@@ -12,7 +12,7 @@ from aioratio.exceptions import (
     RatioConnectionError,
     RatioRateLimitError,
 )
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 
 from ratio_mcp import errors
 

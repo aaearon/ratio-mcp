@@ -2,14 +2,10 @@ import sys
 
 if __name__ == "__main__":
     transport = sys.argv[1] if len(sys.argv) > 1 else "stdio"
-    if transport == "streamable-http+oauth":
-        from ratio_mcp.server import create_remote_server
+    if transport == "streamable-http":
+        from ratio_mcp.server import create_http_server, http_options
 
-        create_remote_server().run("streamable-http")
-    elif transport == "streamable-http":
-        from ratio_mcp.server import create_http_server
-
-        create_http_server().run("streamable-http")
+        create_http_server().run("streamable-http", **http_options())
     else:
         from ratio_mcp.server import create_server
 

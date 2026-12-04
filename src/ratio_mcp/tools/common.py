@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import ValidationError
 
@@ -19,26 +19,26 @@ GetService = Callable[[Context], RatioService]
 
 
 def read_only(title: str) -> ToolAnnotations:
-    return ToolAnnotations(title=title, readOnlyHint=True, openWorldHint=True)
+    return ToolAnnotations(title=title, read_only_hint=True, open_world_hint=True)
 
 
 def start_hint(title: str) -> ToolAnnotations:
     """Starting twice is not the same as once only in that it can be refused; not destructive."""
-    return ToolAnnotations(title=title, readOnlyHint=False, destructiveHint=False,
-                           idempotentHint=False, openWorldHint=True)
+    return ToolAnnotations(title=title, read_only_hint=False, destructive_hint=False,
+                           idempotent_hint=False, open_world_hint=True)
 
 
 def stop_hint(title: str) -> ToolAnnotations:
     """Interrupts a session; repeating it leaves the same end state."""
-    return ToolAnnotations(title=title, readOnlyHint=False, destructiveHint=True,
-                           idempotentHint=True, openWorldHint=True)
+    return ToolAnnotations(title=title, read_only_hint=False, destructive_hint=True,
+                           idempotent_hint=True, open_world_hint=True)
 
 
 def result(structured: dict[str, Any], text: str | None = None) -> CallToolResult:
     """Structured result; text defaults to the JSON of ``structured``."""
     body = json.dumps(structured, indent=2) if text is None else text
     return CallToolResult(content=[TextContent(type="text", text=body)],
-                          structuredContent=structured)
+                          structured_content=structured)
 
 
 def text_result(text: str) -> CallToolResult:
@@ -46,7 +46,7 @@ def text_result(text: str) -> CallToolResult:
 
 
 def tool(
-    server: FastMCP, name: str, title: str, hint: Callable[[str], ToolAnnotations], description: str
+    server: MCPServer, name: str, title: str, hint: Callable[[str], ToolAnnotations], description: str
 ) -> Callable:
     """Register a tool. Every exception becomes a fixed, leak-free ToolError via sanitise."""
 

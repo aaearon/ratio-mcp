@@ -1,6 +1,6 @@
 """TypedDict schemas for MCP tool structured output.
 
-Each tool returns `Annotated[CallToolResult, <TypedDict>]`; FastMCP derives the output
+Each tool returns `Annotated[CallToolResult, <TypedDict>]`; MCPServer derives the output
 schema and validates `structuredContent`. `total=False` keeps every field optional so
 error paths can return a minimal `{"error": ...}` dict.
 """

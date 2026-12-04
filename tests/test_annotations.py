@@ -28,20 +28,20 @@ async def test_read_hints():
     found = await tools()
     for name in READS:
         a = found[name].annotations
-        assert a.readOnlyHint is True and a.openWorldHint is True, name
+        assert a.read_only_hint is True and a.open_world_hint is True, name
 
 
 async def test_start_hints():
     a = (await tools())["start_charging"].annotations
-    assert (a.readOnlyHint, a.destructiveHint, a.idempotentHint) == (False, False, False)
+    assert (a.read_only_hint, a.destructive_hint, a.idempotent_hint) == (False, False, False)
 
 
 async def test_stop_hints():
     a = (await tools())["stop_charging"].annotations
-    assert (a.readOnlyHint, a.destructiveHint, a.idempotentHint) == (False, True, True)
+    assert (a.read_only_hint, a.destructive_hint, a.idempotent_hint) == (False, True, True)
 
 
 async def test_every_tool_has_title_and_output_schema():
     for name, t in (await tools()).items():
         assert t.title, name
-        assert t.outputSchema, name
+        assert t.output_schema, name

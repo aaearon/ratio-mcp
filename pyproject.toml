@@ -8,13 +8,12 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "aioratio==0.13.0",
-    "mcp[cli]>=1.27,<2",
+    "mcp[cli]>=2.3,<3",
     "aiohttp",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-asyncio", "pytest-timeout", "aioresponses"]
-remote = ["aiosqlite>=0.20", "mcp-oauth>=0.1.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

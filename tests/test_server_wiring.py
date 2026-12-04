@@ -12,7 +12,7 @@ from aioresponses import aioresponses
 from aioratio import const
 from aiohttp import ClientResponse
 from aioratio.token_store import JsonFileTokenStore, TokenBundle
-from mcp.shared.memory import create_connected_server_and_client_session
+from mcp.client import Client
 
 from ratio_mcp import server as srv
 from ratio_mcp.context import require_credentials
@@ -89,13 +89,6 @@ async def test_shutdown_closes_client_then_session(monkeypatch):
     assert srv._service is None
 
 
-async def test_per_session_lifespan_does_not_close():
-    service = srv._shared_service()
-    async with srv.shared_lifespan(None) as ctx:
-        assert ctx.service is service
-    assert not service.session.closed
-
-
 @pytest.mark.parametrize("missing", ["RATIO_EMAIL", "RATIO_PASSWORD"])
 def test_missing_credentials_fail_fast_without_leaking(monkeypatch, missing):
     monkeypatch.delenv(missing)
@@ -118,35 +111,13 @@ def test_create_server_fails_fast_without_credentials(monkeypatch):
         srv.create_server()
 
 
-async def test_create_remote_server_builds(monkeypatch, tmp_path):
-    monkeypatch.setenv("MCP_ISSUER_URL", "https://ratio.example.invalid")
-    monkeypatch.setenv("MCP_AUTH_PASSWORD", "x" * 32)
-    monkeypatch.setenv("OAUTH_DB_PATH", str(tmp_path / "oauth.db"))
-    monkeypatch.setenv("MCP_ALLOWED_REDIRECT_HOSTS", "claude.ai,claude.com")
-    server = srv.create_remote_server()
-    assert {t.name for t in await server.list_tools()} == TOOLS
-    assert server._mcp_server.instructions == srv.INSTRUCTIONS
-    assert server.streamable_http_app() is not None
-
-
-async def test_remote_app_shutdown_closes_service_and_provider(monkeypatch, tmp_path):
-    monkeypatch.setenv("MCP_ISSUER_URL", "https://ratio.example.invalid")
-    monkeypatch.setenv("MCP_AUTH_PASSWORD", "x" * 32)
-    monkeypatch.setenv("OAUTH_DB_PATH", str(tmp_path / "oauth.db"))
-    server = srv.create_remote_server()
+async def test_http_app_shutdown_closes_service():
+    server = srv.create_http_server()
     service = srv._shared_service()
-    closed = []
-    provider = server._auth_server_provider
-
-    async def provider_close():
-        closed.append("provider")
-
-    monkeypatch.setattr(provider, "close", provider_close)
-    app = server.streamable_http_app()
+    app = server.streamable_http_app(transport_security=srv.http_options()["transport_security"])
     async with app.router.lifespan_context(app):
         assert not service.session.closed
     assert service.session.closed
-    assert closed == ["provider"]
 
 
 class _CompatResponse(ClientResponse):
@@ -179,9 +150,9 @@ async def test_end_to_end_smoke_with_preseeded_tokens(tmp_path):
     with aioresponses() as mocked:
         mocked.get(url, payload=[load("overview_idle")], repeat=True,
                        response_class=_CompatResponse)
-        async with create_connected_server_and_client_session(server._mcp_server) as client:
+        async with Client(server) as client:
             res = await client.call_tool("list_chargers", {})
-    assert not res.isError
-    assert "P00000000000001" in json.dumps(res.structuredContent)
+    assert not res.is_error
+    assert "P00000000000001" in json.dumps(res.structured_content)
     assert SECRET_PASSWORD not in json.dumps(res.model_dump(mode="json"))
     assert os.stat(tmp_path / "tokens.json").st_mode & 0o777 == 0o600

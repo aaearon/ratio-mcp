@@ -1,4 +1,4 @@
-"""Output schemas validate through FastMCP; fixtures stay in sync with aioratio models."""
+"""Output schemas validate through MCPServer; fixtures stay in sync with aioratio models."""
 
 from typing import Annotated, Any
 
@@ -8,13 +8,13 @@ from aioratio.models.diagnostics import ChargerDiagnostics
 from aioratio.models.history import SessionHistoryPage
 from aioratio.models.settings import ChargeSchedule, SolarSettings, UserSettings
 from aioratio.models.vehicle import Vehicle
-from mcp.server.fastmcp.utilities.func_metadata import func_metadata
+from mcp.server.mcpserver.utilities.func_metadata import func_metadata
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 
 from ratio_mcp import schemas
 
-from .fakes import _validate_via_fastmcp
+from .fakes import _validate_via_mcpserver
 from .fixtures import SOURCES, load
 
 
@@ -32,16 +32,16 @@ SCHEMA_NAMES = [
 @pytest.mark.parametrize("name", SCHEMA_NAMES)
 def test_empty_and_error_payloads_validate(name):
     td = getattr(schemas, name)
-    _validate_via_fastmcp(td, {})
-    _validate_via_fastmcp(td, {"error": "internal error"})
+    _validate_via_mcpserver(td, {})
+    _validate_via_mcpserver(td, {"error": "internal error"})
 
 
 def test_realistic_payloads_validate():
-    _validate_via_fastmcp(
+    _validate_via_mcpserver(
         schemas.ListChargersOutput,
         {"chargers": [{"serial_number": "P1", "cloud_connection_state": "Online"}]},
     )
-    _validate_via_fastmcp(
+    _validate_via_mcpserver(
         schemas.ChargerStatusOutput,
         {
             "serial_number": "P1",
@@ -59,7 +59,7 @@ def test_realistic_payloads_validate():
             "firmware": {"update_available": True, "update_allowed": True, "update_status": "IDLE"},
         },
     )
-    _validate_via_fastmcp(
+    _validate_via_mcpserver(
         schemas.SettingsOutput,
         {
             "serial_number": "P1",
@@ -75,7 +75,7 @@ def test_realistic_payloads_validate():
             "errors": {"solar": "HTTP 500"},
         },
     )
-    _validate_via_fastmcp(
+    _validate_via_mcpserver(
         schemas.DiagnosticsOutput,
         {
             "serial_number": "P1",
@@ -86,11 +86,11 @@ def test_realistic_payloads_validate():
             "ocpp": {"enabled": True, "connected": True},
         },
     )
-    _validate_via_fastmcp(
+    _validate_via_mcpserver(
         schemas.ListVehiclesOutput,
         {"vehicles": [{"vehicle_id": "v1", "vehicle_name": "EV", "license_plate": "AB"}]},
     )
-    _validate_via_fastmcp(
+    _validate_via_mcpserver(
         schemas.SessionHistoryOutput,
         {
             "sessions": [
@@ -108,7 +108,7 @@ def test_realistic_payloads_validate():
 
 @pytest.mark.parametrize("outcome", ["confirmed", "unconfirmed", "already_stopped", "refused"])
 def test_write_result_outcomes(outcome):
-    _validate_via_fastmcp(
+    _validate_via_mcpserver(
         schemas.WriteResultOutput,
         {
             "outcome": outcome,
@@ -121,7 +121,7 @@ def test_write_result_outcomes(outcome):
 
 def test_write_result_rejects_unknown_outcome():
     with pytest.raises((ValidationError, ValueError)):
-        _validate_via_fastmcp(schemas.WriteResultOutput, {"outcome": "maybe"})
+        _validate_via_mcpserver(schemas.WriteResultOutput, {"outcome": "maybe"})
 
 
 def test_diagnostics_schema_has_no_network_identifiers():
