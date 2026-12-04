@@ -54,7 +54,8 @@ class FakeHostNotAllowed(aiohttp.ClientError):
         (FakeHostNotAllowed(URL), "unreachable"),
         (_api_error(404), "HTTP 404"),
         (_api_error(500), "HTTP 500"),
-        (ValueError("serial must not be empty"), "serial must not be empty"),
+        (errors.InvalidInput("serial must not be empty"), "serial must not be empty"),
+        (ValueError(f"bad value {SECRET}"), "internal error"),
         (RuntimeError(BODY), "internal error"),
         (KeyError(SECRET), "internal error"),
         (RatioBleError(BODY), "internal error"),
@@ -120,3 +121,9 @@ def test_quiet_logging_sets_aioratio_to_info():
     errors.quiet_aioratio_logging()
     assert logger.level == logging.INFO
     assert not logger.isEnabledFor(logging.DEBUG)
+
+
+def test_foreign_value_error_text_is_not_passed_through():
+    out = errors.sanitise(ValueError(f"invalid literal: {SECRET}"))
+    assert str(out) == "internal error"
+    assert SECRET not in str(out)

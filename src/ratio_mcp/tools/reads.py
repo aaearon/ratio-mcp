@@ -12,7 +12,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult
 
 from ratio_mcp import schemas
-from ratio_mcp.errors import sanitise
+from ratio_mcp.errors import InvalidInput, sanitise
 from ratio_mcp.service import RatioService, indicators_output
 from ratio_mcp.tools.common import GetService, read_only, result, tool
 
@@ -27,7 +27,7 @@ def _find(overviews: list[ChargerOverview], serial: str) -> ChargerOverview:
     for ov in overviews:
         if ov.serial_number == serial:
             return ov
-    raise ValueError("no charger with that serial number on this account")
+    raise InvalidInput("unknown charger serial")
 
 
 def _enum(s: Any) -> dict[str, Any] | None:
@@ -134,7 +134,7 @@ def _parse_when(value: str | None, field: str) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
-        raise ValueError(f"{field} must be an ISO 8601 date or datetime, e.g. 2025-12-01") from None
+        raise InvalidInput(f"{field} must be an ISO 8601 date or datetime, e.g. 2025-12-01") from None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 

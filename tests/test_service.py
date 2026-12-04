@@ -7,6 +7,7 @@ import asyncio
 import pytest
 from aioratio.client import RatioClient
 
+from ratio_mcp.errors import InvalidInput
 from ratio_mcp.service import RatioService
 from ratio_mcp.session import build_session
 from tests.fakes import Clock, FakeClient, charging, idle
@@ -21,21 +22,29 @@ async def test_resolve_serial_single_charger():
     assert await svc.resolve_serial(None) == "P1"
 
 
-async def test_resolve_serial_passthrough_does_not_call_cloud():
+async def test_resolve_serial_known_serial_passes():
     client = FakeClient(chargers=[idle("P1"), idle("P2")])
     assert await _svc(client).resolve_serial("P2") == "P2"
-    assert client.overview_calls == 0
+
+
+@pytest.mark.parametrize("bad", ["..", ".", "NOPE", "P1/../x", "P1/x", "p1", " P1"])
+async def test_resolve_serial_rejects_unknown(bad):
+    client = FakeClient(chargers=[idle("P1")])
+    svc = _svc(client)
+    with pytest.raises(InvalidInput) as exc:
+        await svc.resolve_serial(bad)
+    assert str(exc.value) == "unknown charger serial"
 
 
 async def test_resolve_serial_several_lists_serials():
     svc = _svc(FakeClient(chargers=[idle("P1"), idle("P2")]))
-    with pytest.raises(ValueError) as exc:
+    with pytest.raises(InvalidInput) as exc:
         await svc.resolve_serial(None)
     assert "P1" in str(exc.value) and "P2" in str(exc.value)
 
 
 async def test_resolve_serial_none_found():
-    with pytest.raises(ValueError, match="no chargers"):
+    with pytest.raises(InvalidInput, match="no chargers"):
         await _svc(FakeClient(chargers=[])).resolve_serial(None)
 
 

@@ -22,6 +22,7 @@ from aioratio.exceptions import (
 from aioratio.models.charger import ChargerOverview, Indicators
 from aioratio.token_store import JsonFileTokenStore
 
+from ratio_mcp.errors import InvalidInput
 from ratio_mcp.schemas import IndicatorsOutput, WriteResultOutput
 from ratio_mcp.session import GuardedSession
 
@@ -149,14 +150,21 @@ class RatioService:
         self._cache = None
 
     async def resolve_serial(self, serial: str | None) -> str:
-        if serial:
-            return serial
+        """Return a serial that belongs to this account, or raise InvalidInput.
+
+        A caller-supplied serial is checked against the cached overview so arbitrary
+        strings never reach a URL path or create a write lock.
+        """
         serials = [o.serial_number for o in await self.overview()]
+        if serial:
+            if serial not in serials:
+                raise InvalidInput("unknown charger serial")
+            return serial
         if len(serials) == 1:
             return serials[0]
         if not serials:
-            raise ValueError("no chargers found on this account")
-        raise ValueError(f"multiple chargers; specify serial: {', '.join(serials)}")
+            raise InvalidInput("no chargers found on this account")
+        raise InvalidInput(f"multiple chargers; specify serial: {', '.join(serials)}")
 
     # -- writes --------------------------------------------------------------
     async def start_charging(self, serial: str, vehicle_id: str | None = None) -> WriteResultOutput:

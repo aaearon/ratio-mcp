@@ -10,7 +10,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import ValidationError
 
-from ratio_mcp.errors import raise_sanitised
+from ratio_mcp.errors import InvalidInput, raise_sanitised
 from ratio_mcp.service import RatioService
 
 log = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ def tool(
                 return await fn(*args, **kwargs)
             except ValidationError:
                 log.debug("invalid input in %s", name)
-                raise_sanitised(ValueError(f"Invalid input in {name}."))
+                raise_sanitised(InvalidInput(f"Invalid input in {name}."))
             except Exception as exc:
                 log.error("error in %s: %s", name, type(exc).__name__)
                 raise_sanitised(exc)

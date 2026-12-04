@@ -17,6 +17,10 @@ from aioratio.exceptions import (
 )
 from mcp.server.mcpserver.exceptions import ToolError
 
+class InvalidInput(ValueError):
+    """Raised by our own input validation; its message is safe to show the client."""
+
+
 RATE_LIMITED = "retry later"
 AUTH_FAILED = "re-auth needed"
 UNREACHABLE = "unreachable"
@@ -37,8 +41,9 @@ def sanitise(exc: BaseException) -> ToolError:
     # HostNotAllowed (ratio_mcp.session) is an aiohttp.ClientError.
     if isinstance(exc, (RatioConnectionError, aiohttp.ClientError)):
         return ToolError(UNREACHABLE)
-    if isinstance(exc, ValueError):
+    if isinstance(exc, InvalidInput):
         return ToolError(str(exc))  # our own validated input messages
+    # Any other ValueError (json/parsing/library) may echo upstream values: generic.
     return ToolError(INTERNAL)
 
 
