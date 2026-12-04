@@ -1,22 +1,56 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ratio-mcp"
 version = "0.1.0"
+description = "Unofficial MCP server to read and control a Ratio EV charger (start/stop charging)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Tim Schindler", email = "812640+aaearon@users.noreply.github.com" }]
+keywords = ["mcp", "model-context-protocol", "ev-charging", "ratio", "home-automation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
 requires-python = ">=3.11"
 dependencies = [
     "aioratio==0.13.0",
     "mcp[cli]>=2.3,<3",
-    "aiohttp",
+    "aiohttp>=3.9,<5",
 ]
 
-[project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio", "pytest-timeout", "aioresponses"]
+[project.urls]
+Homepage = "https://github.com/aaearon/ratio-mcp"
+Repository = "https://github.com/aaearon/ratio-mcp"
+Issues = "https://github.com/aaearon/ratio-mcp/issues"
+Changelog = "https://github.com/aaearon/ratio-mcp/blob/main/CHANGELOG.md"
+
+[project.scripts]
+ratio-mcp = "ratio_mcp.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "pytest-timeout",
+    "aioresponses",
+    "ruff",
+    "mypy",
+    "build",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+ratio_mcp = ["py.typed"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -26,3 +60,12 @@ timeout = 30
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]  # line length is the formatter's job
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src"]
