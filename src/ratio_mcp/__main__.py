@@ -8,7 +8,9 @@ USAGE = """usage: python -m ratio_mcp [stdio | streamable-http]
 """
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
     transport = argv[0] if argv else "stdio"
     if transport in ("-h", "--help"):
         print(USAGE)
@@ -38,4 +40,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())
