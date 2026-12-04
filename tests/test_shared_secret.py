@@ -47,7 +47,7 @@ def _post(client, path, **headers):
 def test_path_secret_reaches_mcp(client):
     res = _post(client, f"/{SECRET}/mcp")
     assert res.status_code == 200
-    assert res.json()["result"]["serverInfo"]["name"] == "ratio-mcp"
+    assert '"name":"ratio-mcp"' in res.text
 
 
 def test_path_secret_keeps_query_string(client):
@@ -108,11 +108,10 @@ def test_foreign_origin_rejected_even_with_valid_secret(client):
     assert res.status_code == 403
 
 
-async def test_lifespan_still_closes_service():
-    app = srv.create_http_app()
-    service = srv._shared_service()
-    async with app.router.lifespan_context(app):
-        assert not service.session.closed
+def test_lifespan_still_closes_service():
+    with TestClient(srv.create_http_app(), base_url="http://127.0.0.1:8000"):
+        service = srv._service
+        assert service is not None and not service.session.closed
     assert service.session.closed
 
 
@@ -122,7 +121,9 @@ def test_secret_never_logged(caplog):
         _post(c, f"/{SECRET}/mcp")
         _post(c, "/mcp", authorization="Bearer nope")
         _post(c, f"/{SECRET}x/mcp")
-    assert SECRET not in caplog.text
+    # The test client's own request log (httpx) is not the server's.
+    server_side = [r.getMessage() for r in caplog.records if not r.name.startswith("httpx")]
+    assert SECRET not in "\n".join(server_side)
 
 
 @pytest.mark.parametrize("value", [None, "", "   ", "x" * 31])

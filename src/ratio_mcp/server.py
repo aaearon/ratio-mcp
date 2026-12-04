@@ -9,6 +9,9 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
+from starlette.types import ASGIApp
+
+from ratio_mcp.auth import SharedSecretGate, require_secret
 from ratio_mcp.context import AppContext, get_service, require_credentials, token_path
 from ratio_mcp.errors import quiet_aioratio_logging
 from ratio_mcp.service import RatioService
@@ -84,15 +87,28 @@ def create_server() -> MCPServer:
 
 
 def create_http_server() -> MCPServer:
-    """Streamable HTTP server. No authentication: see ``http_options`` for network exposure."""
+    """Streamable HTTP server (unauthenticated on its own: serve it via ``create_http_app``)."""
     return create_server()
+
+
+def create_http_app() -> ASGIApp:
+    """The streamable HTTP ASGI app behind the shared-secret gate.
+
+    Raises RuntimeError if RATIO_MCP_SECRET is unset or too short.
+    """
+    secret = require_secret()
+    options = http_options()
+    app = create_http_server().streamable_http_app(
+        host=options["host"], transport_security=options["transport_security"]
+    )
+    return SharedSecretGate(app, secret)
 
 
 LOOPBACK_HOSTS = ("127.0.0.1:*", "localhost:*", "[::1]:*")
 
 
 def http_options() -> dict[str, Any]:
-    """Keyword arguments for ``run("streamable-http", ...)``.
+    """Bind and DNS-rebinding settings for the streamable HTTP app.
 
     Binds 127.0.0.1:8000 unless RATIO_MCP_HOST / RATIO_MCP_PORT say otherwise. DNS-rebinding
     protection (Host and Origin validation) is always on; RATIO_MCP_ALLOWED_HOSTS (comma
