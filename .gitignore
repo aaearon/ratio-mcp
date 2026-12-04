@@ -7,3 +7,4 @@ dist/
 .env
 *.db
 *.tokens.json
+*tokens.json
