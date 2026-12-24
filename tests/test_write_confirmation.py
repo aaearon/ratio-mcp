@@ -305,7 +305,7 @@ class _StubAuth:
     async def get_access_token(self) -> str:
         return "TOKEN"
 
-    async def invalidate_access_token(self) -> None:
+    async def invalidate_access_token(self, rejected_token: str | None = None) -> None:
         self.invalidations += 1
 
 
@@ -349,7 +349,7 @@ async def test_401_resend_is_a_wire_level_duplicate_but_one_library_call():
             return await real(*a, **k)
 
         client.start_charge = counted
-        # Pre-read and polls are GETs returning {} -> wrong shape (RatioAuthError); stub them instead.
+        # Pre-read and polls are GETs returning {} -> wrong shape (RatioApiError); stub them instead.
         reads = [idle("P1"), charging("P1")]
 
         async def fake_read(serial: str):

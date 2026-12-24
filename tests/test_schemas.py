@@ -196,7 +196,7 @@ def _consumed(model: Any, data: Any) -> set[str]:
     return seen
 
 
-# Keys the APK serializers define (and the fixtures carry) that aioratio 0.13.2 does not read.
+# Keys the APK serializers define (and the fixtures carry) that aioratio 0.14.0 does not read.
 # Each case pins its list exactly, so the test fails if aioratio starts (or stops) reading one.
 
 CASES = [
