@@ -235,7 +235,7 @@ class RatioService:
                     try:
                         ov = await self.client.charger_overview(serial)
                     except RatioError:
-                        # Includes the misleading RatioAuthError for a blocked redirect.
+                        # Includes the RatioApiError for a blocked redirect.
                         ov = None
                     if ov is not None:
                         last = _indicators(ov)
